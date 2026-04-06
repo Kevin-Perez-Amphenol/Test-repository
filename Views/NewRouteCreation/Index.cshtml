@@ -1,0 +1,16 @@
+@model TuProyectoMvc.Models.NewRouteCreationViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Alta de Documento";
+}
+
+<div class="app-shell">
+    <header class="app-header"><div class="container-xl header-flex"><div class="brand-header compact"><div class="brand-icon small"><i class="fa-solid fa-plus"></i></div><div><h1>Nueva creación de documento</h1><p>Alta estática de hoja de ruta o control plan</p></div></div><div class="header-actions"><a class="btn btn-secondary" asp-controller="RouteManagement" asp-action="Index"><i class="fa-solid fa-arrow-left"></i> Volver</a></div></div></header>
+    <main class="container-xl module-page">
+        <section class="section-block compact-block"><div class="segmented-control"><a class="segment @(Model.DocumentType == "route" ? "active" : string.Empty)" asp-action="Index" asp-route-documentType="route">Hoja de ruta</a><a class="segment @(Model.DocumentType == "control-plan" ? "active" : string.Empty)" asp-action="Index" asp-route-documentType="control-plan">Control plan</a></div></section>
+        <section class="module-two-col document-mode-layout">
+            <article class="section-block"><div class="section-header"><h2>Información general</h2><p>@(Model.DocumentType == "route" ? "Datos básicos de la hoja de ruta" : "Datos básicos del control plan")</p></div><div class="form-grid"><div><label>Número</label><input class="simple-input" value="@Model.RouteNumber" /></div><div><label>Número de parte</label><input class="simple-input" value="@Model.PartNumber" /></div><div><label>Cliente</label><input class="simple-input" value="@Model.Client" /></div><div><label>Área</label><select class="simple-select">@foreach (var area in Model.AvailableAreas){ if (area == Model.Area) { <option value="@area" selected>@area</option> } else { <option value="@area">@area</option> } }</select></div><div><label>Departamento</label><select class="simple-select">@foreach (var dept in Model.AvailableDepartments){ if (dept == Model.Department) { <option value="@dept" selected>@dept</option> } else { <option value="@dept">@dept</option> } }</select></div><div><label>Observaciones</label><input class="simple-input" value="Documento en modo estático para pruebas MVC" /></div></div><div class="card-action-row top-space"><button type="button" class="btn btn-secondary">Guardar borrador</button><button type="button" class="btn btn-secondary">Previsualizar</button><button type="button" class="btn btn-secondary">Publicar</button></div></article>
+            <article class="section-block"><div class="section-header"><h2>Procesos configurados</h2><p>Vista editable simulada</p></div><div class="compact-list">@foreach (var p in Model.Processes){<div class="list-row-card"><div><strong>@p.Step - @p.Name</strong><p>@p.Machine</p></div><div class="meta-mini-stack"><small>@p.Duration</small><small>@p.Notes</small></div></div>}</div></article>
+        </section>
+    </main>
+</div>

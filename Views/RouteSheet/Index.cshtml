@@ -1,0 +1,16 @@
+@model TuProyectoMvc.Models.RouteSheetViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Hoja de Ruta";
+}
+
+<div class="app-shell">
+    <header class="app-header"><div class="container-xl header-flex"><div class="brand-header compact"><div class="brand-icon small"><i class="fa-regular fa-file-lines"></i></div><div><h1>@Model.RouteNumber - @Model.Title</h1><p>@Model.Revision</p></div></div><div class="header-actions"><a class="btn btn-secondary" asp-controller="RouteManagement" asp-action="Index"><i class="fa-solid fa-arrow-left"></i> Volver a rutas</a></div></div></header>
+    <main class="container-xl module-page">
+        <section class="module-two-col">
+            <article class="section-block"><div class="section-header"><h2>Progreso del proceso</h2><p>@Model.ProgressPercent% completado</p></div><div class="progress-block"><div class="progress-bar"><div class="progress-value" style="width:@Model.ProgressPercent%"></div></div></div><div class="process-step-list">@foreach (var step in Model.Steps){<div class="process-link-card @(step.Status == "in-progress" ? "selected" : string.Empty)"><div class="process-link-top"><span class="process-icon"><i class="@step.IconClass"></i></span><div><strong>@step.Id - @step.Name</strong><small>@(step.Status == "completed" ? "Completado" : step.Status == "in-progress" ? "En proceso" : "Pendiente")</small></div></div></div>}</div></article>
+            <article class="section-block"><div class="section-header"><h2>Información de la orden de trabajo</h2><p>Datos base del documento</p></div><div class="meta-grid two-col"><div><span>Número de parte</span><strong>@Model.PartNumber</strong></div><div><span>Cliente</span><strong>@Model.Client</strong></div><div><span>WO</span><strong>@Model.WorkOrder</strong></div><div><span>Cantidad</span><strong>@Model.Quantity</strong></div><div><span>Estación actual</span><strong>@Model.CurrentStation</strong></div><div><span>Ruta</span><strong>@Model.RouteNumber</strong></div></div><div class="detail-subsection"><h3>Instrucciones</h3><ul class="instruction-list">@foreach (var item in Model.Instructions){<li>@item</li>}</ul></div></article>
+        </section>
+        <section class="section-block"><div class="section-header"><h2>Material y equipo necesario</h2><p>Checklist de preparación</p></div><div class="process-chip-list">@foreach (var item in Model.Materials){<span class="permission-pill">@item</span>}</div></section>
+    </main>
+</div>

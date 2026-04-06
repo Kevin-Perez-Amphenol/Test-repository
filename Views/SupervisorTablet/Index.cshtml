@@ -1,0 +1,636 @@
+@* ============================================================
+   Vista: SupervisorTablet/Index.cshtml
+   Nota: cambia TuProyectoMvc.Models por el namespace real de tu proyecto
+   ============================================================ *@
+@model TuProyectoMvc.Models.SupervisorTabletViewModel
+@using System.Linq
+
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Control de Supervisor";
+
+    /* ------------------------------------------------------------
+       Funciones locales para traducir el estatus y asignar clases CSS
+       ------------------------------------------------------------ */
+    Func<string, string> statusText = status => status switch
+    {
+        "active" => "Activa",
+        "maintenance" => "Mantenimiento",
+        "inactive" => "Inactiva",
+        _ => status
+    };
+
+    Func<string, string> statusCss = status => status switch
+    {
+        "active" => "success",
+        "maintenance" => "warning",
+        "inactive" => "secondary",
+        _ => "secondary"
+    };
+
+    /* ------------------------------------------------------------
+       Lista de clientes para el filtro del buscador
+       ------------------------------------------------------------ */
+    var clients = Model.Routes
+        .Select(r => r.Client)
+        .Where(c => !string.IsNullOrWhiteSpace(c))
+        .Distinct()
+        .OrderBy(c => c)
+        .ToList();
+
+    /* ------------------------------------------------------------
+       Fecha y hora inicial para el encabezado
+       ------------------------------------------------------------ */
+    var now = DateTime.Now;
+}
+
+<div class="app-shell supervisor-tablet-page">
+    @* ============================================================
+       Encabezado superior
+       ============================================================ *@
+    <header class="app-header supervisor-header-bar">
+        <div class="container-xl header-flex supervisor-header-flex">
+            <div class="supervisor-header-left">
+                @* Botón para volver al dashboard *@
+                <a class="supervisor-back-link" asp-controller="Dashboard" asp-action="Index">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Volver</span>
+                </a>
+
+                @* Título principal *@
+                <div class="supervisor-title-block">
+                    <h1>Control de Supervisor</h1>
+                    <p>Tablet para jefe de línea</p>
+                </div>
+            </div>
+
+            @* Línea seleccionada y reloj en tiempo real *@
+            <div class="supervisor-header-right">
+                <span class="supervisor-line-chip">@Model.SelectedLine.Name</span>
+
+                <div class="supervisor-clock-box">
+                    <strong id="supervisorClock">@now.ToString("HH:mm:ss")</strong>
+                    <span id="supervisorDate">@now.ToString("dd MMM yyyy")</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container-xl module-page">
+        @* ============================================================
+           Bloque: selección de línea
+           ============================================================ *@
+        <section class="section-block supervisor-block">
+            <div class="section-header">
+                <h2><i class="fa-solid fa-industry"></i> Seleccionar Línea de Producción</h2>
+                <p>Elija la línea donde trabajará hoy</p>
+            </div>
+
+            <div class="supervisor-line-grid">
+                @foreach (var line in Model.Lines)
+                {
+                    var isSelected = line.Id == Model.SelectedLineId;
+                    var lineStatusClass = statusCss(line.Status);
+                    var lineStatusText = statusText(line.Status);
+                    var isAvailable = line.Status == "active";
+
+                    if (isAvailable)
+                    {
+                        @* Línea activa: permite selección *@
+                        <a asp-action="Index"
+                           asp-route-lineId="@line.Id"
+                           asp-route-routeId="@Model.SelectedRouteId"
+                           asp-route-stepId="@Model.SelectedStepId"
+                           asp-route-tab="@Model.Tab"
+                           class="supervisor-line-card @(isSelected ? "selected" : string.Empty)">
+                            <div class="supervisor-line-card-inner">
+                                <h3>@line.Name</h3>
+                                <span class="status-pill @lineStatusClass">@lineStatusText</span>
+
+                                <div class="supervisor-line-metric">
+                                    <span>Eficiencia:</span>
+                                    <strong>@line.Efficiency.ToString("0.0")%</strong>
+                                </div>
+
+                                <p>Ruta actual: @(line.CurrentRoute ?? "Sin ruta asignada")</p>
+                            </div>
+                        </a>
+                    }
+                    else
+                    {
+                        @* Línea no disponible: solo muestra información *@
+                        <div class="supervisor-line-card disabled @(isSelected ? "selected" : string.Empty)">
+                            <div class="supervisor-line-card-inner">
+                                <h3>@line.Name</h3>
+                                <span class="status-pill @lineStatusClass">@lineStatusText</span>
+
+                                @if (!string.IsNullOrWhiteSpace(line.CurrentRoute))
+                                {
+                                    <p>Ruta actual: @line.CurrentRoute</p>
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </section>
+
+        @* ============================================================
+           Bloque: selección de hoja de ruta
+           ============================================================ *@
+        <section class="section-block supervisor-block">
+            <div class="section-header">
+                <h2>Seleccionar Hoja de Ruta</h2>
+                <p>Elija la hoja de ruta que se trabajará en @Model.SelectedLine.Name</p>
+            </div>
+
+            @* Barra de búsqueda y filtro por cliente *@
+            <div class="supervisor-route-toolbar">
+                <div class="search-box supervisor-route-search">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input id="routeSearchInput" type="text" placeholder="Buscar por número de parte, WI-GO o nombre..." />
+                </div>
+
+                <div class="supervisor-route-filter-wrap">
+                    <i class="fa-solid fa-filter"></i>
+                    <select id="routeClientFilter" class="simple-select supervisor-inline-select">
+                        <option value="">Filtrar por cliente</option>
+                        @foreach (var client in clients)
+                        {
+                            <option value="@client">@client</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            @* Contador dinámico de resultados visibles *@
+            <div class="supervisor-route-counter">
+                Mostrando <strong id="routeVisibleCount">@Model.Routes.Count</strong> de <strong>@Model.Routes.Count</strong> hojas de ruta
+            </div>
+
+            @* Lista de hojas de ruta *@
+            <div id="supervisorRouteGrid" class="supervisor-route-grid">
+                @foreach (var route in Model.Routes)
+                {
+                    var isSelected = route.Id == Model.SelectedRouteId;
+                    var nextStepId = route.ProcessSteps.FirstOrDefault()?.Id ?? Model.SelectedStepId;
+
+                    <a asp-action="Index"
+                       asp-route-lineId="@Model.SelectedLineId"
+                       asp-route-routeId="@route.Id"
+                       asp-route-stepId="@nextStepId"
+                       asp-route-tab="@Model.Tab"
+                       class="supervisor-route-card @(isSelected ? "selected" : string.Empty)"
+                       data-client="@route.Client"
+                       data-search="@($"{route.Id} {route.PartNumber} {route.Name} {route.Client}".ToLowerInvariant())">
+                        <div class="supervisor-route-head">
+                            <div>
+                                <h3>@route.Id</h3>
+                                <p>@route.PartNumber</p>
+                                <small>@route.Name</small>
+                            </div>
+
+                            <span class="supervisor-client-badge">@route.Client</span>
+                        </div>
+
+                        <div class="supervisor-route-meta">
+                            <div>
+                                <span>Procesos:</span>
+                                <strong>@route.Processes</strong>
+                            </div>
+
+                            <div>
+                                <span>Tiempo Est.:</span>
+                                <strong>@route.EstimatedTime</strong>
+                            </div>
+                        </div>
+
+                        <div class="supervisor-route-footer">
+                            <span>Control Plan: <strong>@route.ControlPlan</strong></span>
+                        </div>
+                    </a>
+                }
+            </div>
+
+            @* Estado vacío cuando no hay coincidencias *@
+            <div id="routeEmptyState" class="supervisor-empty-state" hidden>
+                No se encontraron hojas de ruta que coincidan con los criterios de búsqueda.
+            </div>
+
+            @* Resumen de configuración seleccionada *@
+            <div class="supervisor-selection-summary">
+                <div>
+                    <h3>Configuración Seleccionada</h3>
+                    <p>@Model.SelectedLine.Name → @Model.SelectedRoute.Id (@Model.SelectedRoute.Client)</p>
+                    <small>Control Plan: @Model.SelectedRoute.ControlPlan</small>
+                </div>
+
+                <a href="#supervisorTabs" class="btn btn-primary supervisor-start-btn">
+                    <i class="fa-solid fa-play"></i>
+                    Iniciar Producción
+                </a>
+            </div>
+        </section>
+
+        @* ============================================================
+           Tabs principales
+           ============================================================ *@
+        <section id="supervisorTabs" class="section-block compact-block supervisor-tab-shell">
+            <div class="segmented-control supervisor-segmented-control">
+                <a asp-action="Index"
+                   asp-route-lineId="@Model.SelectedLineId"
+                   asp-route-routeId="@Model.SelectedRouteId"
+                   asp-route-stepId="@Model.SelectedStepId"
+                   asp-route-tab="process"
+                   class="segment @(Model.Tab == "process" ? "active" : string.Empty)">
+                    Proceso de Producción
+                </a>
+
+                <a asp-action="Index"
+                   asp-route-lineId="@Model.SelectedLineId"
+                   asp-route-routeId="@Model.SelectedRouteId"
+                   asp-route-stepId="@Model.SelectedStepId"
+                   asp-route-tab="document"
+                   class="segment @(Model.Tab == "document" ? "active" : string.Empty)">
+                    Editar Documento
+                </a>
+            </div>
+        </section>
+
+        @* ============================================================
+           Vista de proceso
+           ============================================================ *@
+        @if (Model.Tab == "process")
+        {
+            <section class="supervisor-work-grid">
+                @* Panel lateral con pasos del proceso *@
+                <article class="section-block supervisor-side-panel">
+                    <div class="section-header">
+                        <h2>Progreso del Proceso</h2>
+                        <p>Seleccione el paso activo para capturar la información</p>
+                    </div>
+
+                    <div class="supervisor-config-card">
+                        <div>
+                            <span>Línea</span>
+                            <strong>@Model.SelectedLine.Name</strong>
+                        </div>
+
+                        <div>
+                            <span>Hoja de Ruta</span>
+                            <strong>@Model.SelectedRoute.Id</strong>
+                        </div>
+
+                        <div>
+                            <span>Cliente</span>
+                            <strong>@Model.SelectedRoute.Client</strong>
+                        </div>
+                    </div>
+
+                    <div class="process-step-list supervisor-process-step-list">
+                        @foreach (var step in Model.SelectedRoute.ProcessSteps)
+                        {
+                            var isSelected = step.Id == Model.SelectedStepId;
+                            var stepStatusText = statusText(step.Status);
+                            var stepStatusClass = statusCss(step.Status);
+
+                            <a asp-action="Index"
+                               asp-route-lineId="@Model.SelectedLineId"
+                               asp-route-routeId="@Model.SelectedRouteId"
+                               asp-route-stepId="@step.Id"
+                               asp-route-tab="process"
+                               class="process-link-card supervisor-process-link @(isSelected ? "selected" : string.Empty)">
+                                <div class="process-link-top">
+                                    <span class="process-icon"><i class="@step.IconClass"></i></span>
+                                    <div>
+                                        <strong>@step.Step - @step.Name</strong>
+                                        <small>@stepStatusText</small>
+                                    </div>
+                                </div>
+
+                                <span class="status-pill @stepStatusClass">@stepStatusText</span>
+                            </a>
+                        }
+                    </div>
+                </article>
+
+                @* Panel principal con campos del paso seleccionado *@
+                <article class="section-block supervisor-main-panel">
+                    <div class="section-header with-actions">
+                        <div>
+                            <h2>@Model.SelectedStep.Step - @Model.SelectedStep.Name</h2>
+                            <p>Captura temporal basada en la hoja seleccionada</p>
+                        </div>
+
+                        <span class="status-pill @statusCss(Model.SelectedStep.Status)">
+                            @statusText(Model.SelectedStep.Status)
+                        </span>
+                    </div>
+
+                    <div class="form-grid supervisor-form-grid">
+                        @foreach (var field in Model.SelectedStep.FieldsToFill)
+                        {
+                            <div class="form-group @(field.Type == "textarea" ? "wide-full" : string.Empty)">
+                                <label>@field.Label @(field.Required ? "*" : string.Empty)</label>
+
+                                @if (field.Type == "select")
+                                {
+                                    <select class="simple-select">
+                                        @foreach (var option in field.Options)
+                                        {
+                                            if (option == field.Value)
+                                            {
+                                                <option value="@option" selected>@option</option>
+                                            }
+                                            else
+                                            {
+                                                <option value="@option">@option</option>
+                                            }
+                                        }
+                                    </select>
+                                }
+                                else if (field.Type == "textarea")
+                                {
+                                    <textarea class="simple-textarea" rows="4" placeholder="@field.Placeholder">@field.Value</textarea>
+                                }
+                                else
+                                {
+                                    <input class="simple-input" type="@field.Type" value="@field.Value" placeholder="@field.Placeholder" />
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <div class="card-action-row supervisor-action-row top-space">
+                        <button type="button" class="btn btn-secondary">
+                            <i class="fa-solid fa-floppy-disk"></i> Guardar prueba
+                        </button>
+
+                        <button type="button" class="btn btn-secondary">
+                            <i class="fa-solid fa-check"></i> Completar paso
+                        </button>
+
+                        <button type="button" class="btn btn-secondary">
+                            <i class="fa-solid fa-upload"></i> Cargar de ADA
+                        </button>
+                    </div>
+                </article>
+            </section>
+        }
+        else
+        {
+            @* ========================================================
+               Vista de documento
+               ======================================================== *@
+            <section class="supervisor-work-grid document-mode-layout">
+                <article class="section-block supervisor-main-panel">
+                    <div class="section-header with-actions">
+                        <div>
+                            <h2>Información del Documento</h2>
+                            <p>Edición visual con base en la configuración actual</p>
+                        </div>
+
+                        <span class="status-pill secondary">Documento cargado</span>
+                    </div>
+
+                    <div class="form-grid supervisor-form-grid">
+                        <div class="form-group">
+                            <label>Item Number</label>
+                            <input class="simple-input" value="@Model.Document.ItemNumber" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Revisión</label>
+                            <input class="simple-input" value="@Model.Document.Revision" />
+                        </div>
+
+                        <div class="form-group wide-full">
+                            <label>Descripción del producto</label>
+                            <input class="simple-input" value="@Model.Document.ProductDescription" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Cliente</label>
+                            <input class="simple-input" value="@Model.Document.Client" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Client Part Number</label>
+                            <input class="simple-input" value="@Model.Document.ClientPartNumber" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Work Order</label>
+                            <input class="simple-input" value="@Model.Document.WorkOrder" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Lot Number</label>
+                            <input class="simple-input" value="@Model.Document.LotNumber" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Quantity</label>
+                            <input class="simple-input" value="@Model.Document.Quantity" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Control Plan</label>
+                            <input class="simple-input" value="@Model.Document.ControlPlan" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Drawing</label>
+                            <input class="simple-input" value="@Model.Document.Drawing" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>PCO</label>
+                            <input class="simple-input" value="@Model.Document.Pco" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>PFMEA</label>
+                            <input class="simple-input" value="@Model.Document.Pfmea" />
+                        </div>
+
+                        <div class="form-group wide-full">
+                            <label>Especificaciones críticas</label>
+                            <textarea class="simple-textarea" rows="4">@Model.Document.CriticalSpecs</textarea>
+                        </div>
+                    </div>
+
+                    <div class="card-action-row supervisor-action-row top-space">
+                        <button type="button" class="btn btn-secondary">
+                            <i class="fa-solid fa-floppy-disk"></i> Guardar cambios
+                        </button>
+
+                        <button type="button" class="btn btn-secondary">
+                            <i class="fa-solid fa-download"></i> Exportar
+                        </button>
+
+                        <button type="button" class="btn btn-secondary">
+                            <i class="fa-solid fa-upload"></i> Cargar de ADA
+                        </button>
+                    </div>
+                </article>
+
+                <article class="section-block supervisor-side-panel">
+                    <div class="detail-subsection">
+                        <h3>Lista de materiales</h3>
+                        <div class="process-chip-list">
+                            @foreach (var item in Model.Document.MaterialList)
+                            {
+                                <span class="permission-pill">@item</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="detail-subsection">
+                        <h3>Procesos documentados</h3>
+                        <div class="document-process-list">
+                            @foreach (var process in Model.Document.Processes)
+                            {
+                                <div class="document-process-card">
+                                    <strong>Proceso @process.Step - @process.Description</strong>
+
+                                    <ul class="instruction-list compact-list">
+                                        @foreach (var subStep in process.SubSteps)
+                                        {
+                                            <li>@subStep</li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="detail-subsection">
+                        <h3>Historial de revisión</h3>
+
+                        <div class="table-shell">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Rev</th>
+                                        <th>Fecha</th>
+                                        <th>Descripción</th>
+                                        <th>Iniciales</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var rev in Model.Document.RevisionHistory)
+                                    {
+                                        <tr>
+                                            <td>@rev.Revision</td>
+                                            <td>@rev.Date</td>
+                                            <td>@rev.Description</td>
+                                            <td>@rev.Initials</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </article>
+            </section>
+        }
+    </main>
+</div>
+
+@section Scripts {
+    <script>
+        /* ============================================================
+           Script de la vista:
+           - filtra hojas de ruta por texto y cliente
+           - actualiza reloj y fecha en tiempo real
+           ============================================================ */
+        (function () {
+            const searchInput = document.getElementById('routeSearchInput');
+            const clientFilter = document.getElementById('routeClientFilter');
+            const grid = document.getElementById('supervisorRouteGrid');
+            const count = document.getElementById('routeVisibleCount');
+            const emptyState = document.getElementById('routeEmptyState');
+            const cards = grid ? Array.from(grid.querySelectorAll('.supervisor-route-card')) : [];
+
+            /* ------------------------------------------------------------
+               Normaliza texto para comparar sin problemas
+               ------------------------------------------------------------ */
+            function normalize(value) {
+                return (value || '').toString().trim().toLowerCase();
+            }
+
+            /* ------------------------------------------------------------
+               Aplica filtro por búsqueda y cliente
+               ------------------------------------------------------------ */
+            function applyFilters() {
+                const term = normalize(searchInput ? searchInput.value : '');
+                const client = normalize(clientFilter ? clientFilter.value : '');
+                let visible = 0;
+
+                cards.forEach(card => {
+                    const text = normalize(card.getAttribute('data-search'));
+                    const cardClient = normalize(card.getAttribute('data-client'));
+
+                    const matchesText = !term || text.includes(term);
+                    const matchesClient = !client || cardClient === client;
+                    const show = matchesText && matchesClient;
+
+                    card.style.display = show ? '' : 'none';
+
+                    if (show) {
+                        visible++;
+                    }
+                });
+
+                if (count) {
+                    count.textContent = visible.toString();
+                }
+
+                if (emptyState) {
+                    emptyState.hidden = visible !== 0;
+                }
+            }
+
+            if (searchInput) {
+                searchInput.addEventListener('input', applyFilters);
+            }
+
+            if (clientFilter) {
+                clientFilter.addEventListener('change', applyFilters);
+            }
+
+            applyFilters();
+
+            /* ------------------------------------------------------------
+               Actualiza reloj y fecha del encabezado
+               ------------------------------------------------------------ */
+            const clockEl = document.getElementById('supervisorClock');
+            const dateEl = document.getElementById('supervisorDate');
+
+            function updateClock() {
+                const now = new Date();
+
+                if (clockEl) {
+                    clockEl.textContent = now.toLocaleTimeString('es-MX', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        hour12: false
+                    });
+                }
+
+                if (dateEl) {
+                    dateEl.textContent = now.toLocaleDateString('es-MX', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric'
+                    });
+                }
+            }
+
+            updateClock();
+            setInterval(updateClock, 1000);
+        })();
+    </script>
+}

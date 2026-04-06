@@ -1,0 +1,25 @@
+@model TuProyectoMvc.Models.ReportsViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Reportes";
+}
+
+<div class="app-shell">
+    <header class="app-header"><div class="container-xl header-flex"><div class="brand-header compact"><div class="brand-icon small"><i class="fa-solid fa-file-arrow-down"></i></div><div><h1>Sistema de Reportes Automáticos</h1><p>Plantillas, historial y calendario</p></div></div><div class="header-actions"><a class="btn btn-secondary" asp-controller="Dashboard" asp-action="Index"><i class="fa-solid fa-arrow-left"></i> Volver</a></div></div></header>
+    <main class="container-xl module-page">
+        <section class="stats-grid module-stats-grid">@foreach (var metric in Model.Metrics){<article class="stat-card"><div class="stat-card-top"><span>@metric.Label</span><i class="@metric.IconClass"></i></div><strong>@metric.Value</strong><small>@metric.Subtitle</small></article>}</section>
+        <section class="section-block compact-block"><div class="segmented-control"><a class="segment @(Model.ActiveTab == "templates" ? "active" : string.Empty)" asp-action="Index" asp-route-activeTab="templates">Plantillas</a><a class="segment @(Model.ActiveTab == "generated" ? "active" : string.Empty)" asp-action="Index" asp-route-activeTab="generated">Reportes generados</a><a class="segment @(Model.ActiveTab == "schedule" ? "active" : string.Empty)" asp-action="Index" asp-route-activeTab="schedule">Calendario</a></div></section>
+        @if (Model.ActiveTab == "templates")
+        {
+            <section class="card-list-grid templates-grid">@foreach (var item in Model.Templates){<article class="module-card"><div class="card-title-row"><div><h3>@item.Name</h3><p>@item.Description</p></div><span class="status-pill success">@item.Status</span></div><div class="meta-grid two-col"><div><span>Frecuencia</span><strong>@item.Frequency</strong></div><div><span>Audiencia</span><strong>@item.Audience</strong></div><div><span>Formato</span><strong>@item.Format</strong></div><div><span>Entrega</span><strong>Programada</strong></div></div><div class="card-action-row"><button type="button" class="btn btn-secondary">Ejecutar</button><button type="button" class="btn btn-secondary">Editar</button><button type="button" class="btn btn-secondary">Clonar</button></div></article>}</section>
+        }
+        else if (Model.ActiveTab == "generated")
+        {
+            <section class="table-shell"><table class="data-table"><thead><tr><th>Nombre</th><th>Generado</th><th>Usuario</th><th>Formato</th><th>Estatus</th></tr></thead><tbody>@foreach (var item in Model.GeneratedReports){<tr><td>@item.Name</td><td>@item.GeneratedAt</td><td>@item.GeneratedBy</td><td>@item.Format</td><td><span class="mini-chip success">@item.Status</span></td></tr>}</tbody></table></section>
+        }
+        else
+        {
+            <section class="table-shell"><table class="data-table"><thead><tr><th>Reporte</th><th>Frecuencia</th><th>Próxima ejecución</th><th>Entrega</th><th>Responsable</th></tr></thead><tbody>@foreach (var item in Model.ScheduledReports){<tr><td>@item.Name</td><td>@item.Schedule</td><td>@item.NextRun</td><td>@item.Delivery</td><td>@item.Owner</td></tr>}</tbody></table></section>
+        }
+    </main>
+</div>

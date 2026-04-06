@@ -1,0 +1,17 @@
+@model TuProyectoMvc.Models.ControlPlanViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Control Plan";
+}
+
+<div class="app-shell">
+    <header class="app-header"><div class="container-xl header-flex"><div class="brand-header compact"><div class="brand-icon small"><i class="fa-solid fa-list-check"></i></div><div><h1>@Model.PlanNumber - Control Plan Digital</h1><p>@Model.PartNumber · @Model.Client</p></div></div><div class="header-actions"><a class="btn btn-secondary" asp-controller="RouteManagement" asp-action="Index"><i class="fa-solid fa-arrow-left"></i> Volver</a></div></div></header>
+    <main class="container-xl module-page">
+        <section class="stats-grid module-stats-grid">@foreach (var metric in Model.Metrics){<article class="stat-card"><div class="stat-card-top"><span>@metric.Label</span><i class="@metric.IconClass"></i></div><strong>@metric.Value</strong><small>@metric.Subtitle</small></article>}</section>
+        <section class="module-two-col">
+            <article class="section-block"><div class="section-header"><h2>Información general</h2><p>Cabecera del plan</p></div><div class="meta-grid two-col"><div><span>Cliente</span><strong>@Model.Client</strong></div><div><span>Revisión</span><strong>@Model.Revision</strong></div><div><span>Owner</span><strong>@Model.Owner</strong></div><div><span>Parte</span><strong>@Model.PartNumber</strong></div></div></article>
+            <article class="section-block"><div class="section-header"><h2>Equipo responsable</h2><p>Miembros principales</p></div><div class="process-chip-list">@foreach (var member in Model.TeamMembers){<span class="permission-pill">@member</span>}</div></article>
+        </section>
+        <section class="section-block"><div class="section-header"><h2>Matriz de Control Plan</h2><p>Versión estática simplificada</p></div><div class="table-shell"><table class="data-table"><thead><tr><th>Proceso</th><th>Característica</th><th>Especificación</th><th>Método</th><th>Muestra</th><th>Reacción</th></tr></thead><tbody>@foreach (var row in Model.Rows){<tr><td>@row.ProcessNumber - @row.ProcessName @if(row.SpecialCharacteristic){<span class="mini-chip warning">Especial</span>}</td><td>@row.Characteristics</td><td>@row.Specification</td><td>@row.Method</td><td>@row.Sample</td><td>@row.ReactionPlan</td></tr>}</tbody></table></div></section>
+    </main>
+</div>

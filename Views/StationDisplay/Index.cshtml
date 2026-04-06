@@ -1,0 +1,196 @@
+@model TuProyectoMvc.Models.StationDisplayViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Pantalla de Estación";
+
+    string GetIndustryClass(string industry)
+    {
+        return industry?.Trim().ToLowerInvariant() switch
+        {
+            "industrial" => "chip-industrial",
+            "automotive" => "chip-automotive",
+            "medical" => "chip-medical",
+            "industrial electronics" => "chip-electronics",
+            _ => "chip-neutral"
+        };
+    }
+}
+
+<div class="station-display-page">
+    <header class="station-display-header">
+        <div class="container-xl station-display-header__inner">
+            <div class="station-display-header__left">
+                <a class="station-back-link" asp-controller="Dashboard" asp-action="Index">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Volver</span>
+                </a>
+
+                <div class="station-title-group">
+                    <h1>Pantalla de Estación</h1>
+                    <p>Vista para operadores en línea de producción</p>
+                </div>
+            </div>
+
+            <div class="station-time-stack">
+                <span id="stationClockTime">--:--:--</span>
+                <span id="stationClockDate">--/--/----</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="container-xl station-display-content">
+        <div class="station-panel-grid">
+            <section class="station-panel">
+                <div class="station-panel__header">
+                    <h2>Seleccionar Hoja de Ruta</h2>
+                    <p>Buscar por número de parte, descripción o cliente</p>
+                </div>
+
+                <label class="station-search" for="stationRouteSearch">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input id="stationRouteSearch"
+                           type="text"
+                           placeholder="Buscar número de parte, cliente..."
+                           autocomplete="off" />
+                </label>
+
+                <div class="station-selected-route-pill">
+                    <div>
+                        <strong>@Model.SelectedRoute.PartNumber</strong>
+                        <span>@Model.SelectedRoute.Description</span>
+                    </div>
+                    <span class="station-industry-chip @GetIndustryClass(Model.SelectedRoute.Industry)">@Model.SelectedRoute.Industry</span>
+                </div>
+
+                <div class="station-route-dropdown" id="stationRouteList">
+                    @foreach (var route in Model.Routes)
+                    {
+                        var routeProcessId = route.Id == Model.SelectedRouteId
+                        ? Model.SelectedProcessId
+                        : route.Processes.FirstOrDefault()?.Id ?? string.Empty;
+
+                        <a asp-action="Index"
+                           asp-route-routeId="@route.Id"
+                           asp-route-processId="@routeProcessId"
+                           class="station-route-option @(route.Id == Model.SelectedRouteId ? "selected" : string.Empty)"
+                           data-search="@($"{route.PartNumber} {route.Description} {route.Client} {route.Industry}").ToLowerInvariant()">
+                            <div class="station-route-option__main">
+                                <div class="station-route-option__head">
+                                    <strong>@route.PartNumber</strong>
+                                    <span class="station-industry-chip @GetIndustryClass(route.Industry)">@route.Industry</span>
+                                </div>
+                                <div class="station-route-option__sub">@route.Description</div>
+                                <div class="station-route-option__sub">@route.Client</div>
+                            </div>
+
+                            @if (route.Id == Model.SelectedRouteId)
+                            {
+                                <span class="station-route-option__check"><i class="fa-solid fa-check"></i></span>
+                            }
+                        </a>
+                    }
+                </div>
+            </section>
+
+            <section class="station-panel">
+                <div class="station-panel__header">
+                    <h2>Seleccionar Proceso</h2>
+                    <p>Procesos disponibles en la hoja de ruta</p>
+                </div>
+
+                <form method="get" class="station-process-form">
+                    <input type="hidden" name="routeId" value="@Model.SelectedRouteId" />
+
+                    <select name="processId" class="simple-select station-process-select" onchange="this.form.submit()">
+                        @foreach (var process in Model.SelectedRoute.Processes)
+                        {
+                            @if (process.Id == Model.SelectedProcessId)
+                            {
+                                <option value="@process.Id" selected>@process.Step - @process.Name</option>
+                            }
+                            else
+                            {
+                                <option value="@process.Id">@process.Step - @process.Name</option>
+                            }
+                        }
+                    </select>
+                </form>
+
+                <div class="station-process-preview">
+                    <div class="station-process-preview__top">
+                        <span class="station-status-pill">@Model.SelectedProcess.Status</span>
+                        <span class="station-process-time">@Model.SelectedProcess.TimeRemaining</span>
+                    </div>
+
+                    <h3>@Model.SelectedProcess.Step - @Model.SelectedProcess.Name</h3>
+                    <p>
+                        Control plan @Model.SelectedRoute.ControlPlan · Revisión @Model.SelectedRoute.Revision
+                    </p>
+
+                    <div class="station-process-preview__metrics">
+                        <div>
+                            <span>Cliente</span>
+                            <strong>@Model.SelectedRoute.Client</strong>
+                        </div>
+                        <div>
+                            <span>Calidad hoy</span>
+                            <strong>@Model.SelectedRoute.QualityToday%</strong>
+                        </div>
+                        <div>
+                            <span>Piezas</span>
+                            <strong>@Model.SelectedRoute.OutputToday</strong>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+
+@section Scripts {
+    <script>
+        // Actualiza el reloj superior de la pantalla de estación.
+        (function () {
+            const timeEl = document.getElementById('stationClockTime');
+            const dateEl = document.getElementById('stationClockDate');
+            const searchEl = document.getElementById('stationRouteSearch');
+            const routeItems = Array.from(document.querySelectorAll('.station-route-option'));
+
+            function updateClock() {
+                const now = new Date();
+
+                if (timeEl) {
+                    timeEl.textContent = now.toLocaleTimeString('en-US', {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+                }
+
+                if (dateEl) {
+                    dateEl.textContent = now.toLocaleDateString('en-US');
+                }
+            }
+
+            function filterRoutes() {
+                if (!searchEl) {
+                    return;
+                }
+
+                const term = searchEl.value.trim().toLowerCase();
+
+                routeItems.forEach(function (item) {
+                    const haystack = item.dataset.search || '';
+                    item.style.display = haystack.includes(term) ? '' : 'none';
+                });
+            }
+
+            if (searchEl) {
+                searchEl.addEventListener('input', filterRoutes);
+            }
+
+            updateClock();
+            setInterval(updateClock, 1000);
+        })();
+    </script>
+}

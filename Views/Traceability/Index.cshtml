@@ -1,0 +1,422 @@
+@* ============================================================
+   Vista: Traceability/Index.cshtml
+   Basada en el estilo del proyecto de referencia adjuntado
+   Usa el modelo actual de GM-Web
+   ============================================================ *@
+@model TuProyectoMvc.Models.TraceabilityViewModel
+
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Sistema de Trazabilidad";
+
+    /* ------------------------------------------------------------
+       Clase visual para el estatus general del producto
+       ------------------------------------------------------------ */
+    Func<string, string> productStatusClass = status => status switch
+    {
+        "Aprobado" => "success",
+        "OK" => "success",
+        "Liberado" => "success",
+        "En Proceso" => "warning",
+        "Pendiente" => "warning",
+        "Rechazado" => "danger",
+        _ => "secondary"
+    };
+
+    /* ------------------------------------------------------------
+       Icono por pestaña activa
+       ------------------------------------------------------------ */
+    Func<string, string> tabIcon = tab => tab switch
+    {
+        "materials" => "fa-solid fa-boxes-stacked",
+        "processes" => "fa-solid fa-map-location-dot",
+        "quality" => "fa-solid fa-circle-check",
+        "personnel" => "fa-solid fa-users",
+        _ => "fa-solid fa-circle-info"
+    };
+}
+
+<div class="app-shell traceability-system-page">
+    @* ============================================================
+       Encabezado superior
+       ============================================================ *@
+    <header class="app-header traceability-header">
+        <div class="container-xl header-flex traceability-header-flex">
+            <div class="brand-header compact">
+                <div class="brand-icon small">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </div>
+                <div>
+                    <h1>Sistema de Trazabilidad</h1>
+                    <p>Rastreo completo de productos desde materiales hasta personal involucrado</p>
+                </div>
+            </div>
+
+            <div class="header-actions traceability-header-actions">
+                @* Indicador visual del módulo *@
+                <span class="mini-chip success">
+                    <i class="fa-solid fa-wave-square"></i>
+                    Trazabilidad activa
+                </span>
+
+                @* Botón para volver al dashboard *@
+                <a class="btn btn-secondary" asp-controller="Dashboard" asp-action="Index">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    Volver
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container-xl module-page">
+        @* ============================================================
+           Tarjeta de búsqueda
+           ============================================================ *@
+        <section class="section-block traceability-search-card">
+            <div class="section-header">
+                <h2>Búsqueda de Producto</h2>
+                <p>Ingrese número de serie, lote, orden de trabajo o número de parte para consultar el historial.</p>
+            </div>
+
+            <form method="get" class="traceability-search-form">
+                @* Campo principal de búsqueda *@
+                <div class="search-box traceability-search-box">
+                    <i class="fa-solid fa-barcode"></i>
+                    <input type="text"
+                           name="searchTerm"
+                           value="@Model.SearchTerm"
+                           placeholder="Ej. SN-T6723-000145, LOT-2024-001, WO-2024-001, T6723-8K5-E-DN-L" />
+                </div>
+
+                @* Botón buscar *@
+                <button type="submit" class="btn btn-primary traceability-search-btn">
+                    <i class="fa-solid fa-search"></i>
+                    Buscar
+                </button>
+            </form>
+        </section>
+
+        @* ============================================================
+           Resumen del producto
+           ============================================================ *@
+        <section class="section-block traceability-product-card">
+            <div class="traceability-product-top">
+                <div class="traceability-product-title">
+                    <div class="traceability-product-icon">
+                        <i class="fa-solid fa-microchip"></i>
+                    </div>
+
+                    <div>
+                        <h2>@Model.Product.ProductName</h2>
+                        <p>@Model.Product.PartNumber</p>
+                    </div>
+                </div>
+
+                @* Estatus general del producto *@
+                <span class="status-pill @productStatusClass(Model.Product.Status)">
+                    @Model.Product.Status
+                </span>
+            </div>
+
+            <div class="traceability-product-grid">
+                <div class="traceability-info-tile">
+                    <span>Número de Serie</span>
+                    <strong>@Model.Product.SerialNumber</strong>
+                </div>
+
+                <div class="traceability-info-tile">
+                    <span>Lote</span>
+                    <strong>@Model.Product.LotNumber</strong>
+                </div>
+
+                <div class="traceability-info-tile">
+                    <span>Orden de Trabajo</span>
+                    <strong>@Model.Product.WorkOrder</strong>
+                </div>
+
+                <div class="traceability-info-tile">
+                    <span>Cliente</span>
+                    <strong>@Model.Product.Client</strong>
+                </div>
+
+                <div class="traceability-info-tile">
+                    <span>Fecha Build</span>
+                    <strong>@Model.Product.BuildDate</strong>
+                </div>
+
+                <div class="traceability-info-tile">
+                    <span>Ruta</span>
+                    <strong>@Model.Product.Route</strong>
+                </div>
+            </div>
+        </section>
+
+        @* ============================================================
+           Navegación de pestañas
+           ============================================================ *@
+        <section class="section-block compact-block traceability-tab-shell">
+            <div class="segmented-control traceability-segmented-control">
+                <a class="segment @(Model.ActiveTab == "materials" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="materials"
+                   asp-route-searchTerm="@Model.SearchTerm">
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                    Materiales
+                </a>
+
+                <a class="segment @(Model.ActiveTab == "processes" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="processes"
+                   asp-route-searchTerm="@Model.SearchTerm">
+                    <i class="fa-solid fa-map-location-dot"></i>
+                    Procesos
+                </a>
+
+                <a class="segment @(Model.ActiveTab == "quality" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="quality"
+                   asp-route-searchTerm="@Model.SearchTerm">
+                    <i class="fa-solid fa-circle-check"></i>
+                    Calidad
+                </a>
+
+                <a class="segment @(Model.ActiveTab == "personnel" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="personnel"
+                   asp-route-searchTerm="@Model.SearchTerm">
+                    <i class="fa-solid fa-users"></i>
+                    Personal
+                </a>
+            </div>
+        </section>
+
+        @* ============================================================
+           Encabezado de sección activa
+           ============================================================ *@
+        <section class="section-block compact-block traceability-active-tab-card">
+            <div class="traceability-active-tab-head">
+                <div class="traceability-active-tab-copy">
+                    <span class="traceability-active-tab-icon">
+                        <i class="@tabIcon(Model.ActiveTab)"></i>
+                    </span>
+
+                    <div>
+                        <h3>
+                            @(Model.ActiveTab == "materials" ? "Materiales Utilizados" :
+                                                        Model.ActiveTab == "processes" ? "Historial de Procesos" :
+                                                        Model.ActiveTab == "quality" ? "Validaciones de Calidad" :
+                                                        "Personal Involucrado")
+                        </h3>
+
+                        <p>
+                            @(Model.ActiveTab == "materials" ? "Consulta de componentes, proveedor y lote de origen." :
+                                                        Model.ActiveTab == "processes" ? "Secuencia de estaciones, operadores y resultados." :
+                                                        Model.ActiveTab == "quality" ? "Resultados de checkpoints e inspección de calidad." :
+                                                        "Operadores y personal relacionado con la fabricación.")
+                        </p>
+                    </div>
+                </div>
+
+                <span class="mini-chip neutral">
+                    <i class="fa-solid fa-layer-group"></i>
+                    Pestaña activa: @Model.ActiveTab
+                </span>
+            </div>
+        </section>
+
+        @* ============================================================
+           Vista: Materiales
+           ============================================================ *@
+        @if (Model.ActiveTab == "materials")
+        {
+            <section class="traceability-card-list">
+                @foreach (var item in Model.Materials)
+                {
+                    <article class="module-card traceability-entity-card">
+                        <div class="traceability-entity-top">
+                            <div class="traceability-entity-title">
+                                <div class="traceability-entity-icon material">
+                                    <i class="fa-solid fa-cube"></i>
+                                </div>
+
+                                <div>
+                                    <h3>@item.Name</h3>
+                                    <p>@item.Supplier</p>
+                                </div>
+                            </div>
+
+                            <span class="status-pill @productStatusClass(item.Status)">
+                                @item.Status
+                            </span>
+                        </div>
+
+                        <div class="traceability-entity-grid three-col">
+                            <div>
+                                <span>Lote</span>
+                                <strong>@item.Lot</strong>
+                            </div>
+
+                            <div>
+                                <span>Proveedor</span>
+                                <strong>@item.Supplier</strong>
+                            </div>
+
+                            <div>
+                                <span>Observaciones</span>
+                                <strong>@item.Notes</strong>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </section>
+        }
+        @* ============================================================
+           Vista: Procesos
+           ============================================================ *@
+        else if (Model.ActiveTab == "processes")
+        {
+            <section class="traceability-card-list">
+                @foreach (var process in Model.Processes)
+                {
+                    <article class="module-card traceability-entity-card">
+                        <div class="traceability-entity-top">
+                            <div class="traceability-entity-title">
+                                <div class="traceability-entity-icon process">
+                                    <i class="fa-solid fa-gears"></i>
+                                </div>
+
+                                <div>
+                                    <h3>@process.Name</h3>
+                                    <p>Estación @process.Station</p>
+                                </div>
+                            </div>
+
+                            <span class="status-pill @productStatusClass(process.Status)">
+                                @process.Status
+                            </span>
+                        </div>
+
+                        <div class="traceability-entity-grid four-col">
+                            <div>
+                                <span>Estación</span>
+                                <strong>@process.Station</strong>
+                            </div>
+
+                            <div>
+                                <span>Operador</span>
+                                <strong>@process.Operator</strong>
+                            </div>
+
+                            <div>
+                                <span>Hora</span>
+                                <strong>@process.Timestamp</strong>
+                            </div>
+
+                            <div>
+                                <span>Resultado</span>
+                                <strong>@process.Result</strong>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </section>
+        }
+        @* ============================================================
+           Vista: Calidad
+           ============================================================ *@
+        else if (Model.ActiveTab == "quality")
+        {
+            <section class="traceability-card-list">
+                @foreach (var quality in Model.QualityChecks)
+                {
+                    <article class="module-card traceability-entity-card">
+                        <div class="traceability-entity-top">
+                            <div class="traceability-entity-title">
+                                <div class="traceability-entity-icon quality">
+                                    <i class="fa-solid fa-clipboard-check"></i>
+                                </div>
+
+                                <div>
+                                    <h3>@quality.Checkpoint</h3>
+                                    <p>Inspector: @quality.Inspector</p>
+                                </div>
+                            </div>
+
+                            <span class="status-pill @productStatusClass(quality.Result)">
+                                @quality.Result
+                            </span>
+                        </div>
+
+                        <div class="traceability-entity-grid four-col">
+                            <div>
+                                <span>Checkpoint</span>
+                                <strong>@quality.Checkpoint</strong>
+                            </div>
+
+                            <div>
+                                <span>Resultado</span>
+                                <strong>@quality.Result</strong>
+                            </div>
+
+                            <div>
+                                <span>Valor</span>
+                                <strong>@quality.Value</strong>
+                            </div>
+
+                            <div>
+                                <span>Hora</span>
+                                <strong>@quality.Timestamp</strong>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </section>
+        }
+        @* ============================================================
+           Vista: Personal
+           ============================================================ *@
+        else
+        {
+            <section class="traceability-card-list">
+                @foreach (var person in Model.Personnel)
+                {
+                    <article class="module-card traceability-entity-card">
+                        <div class="traceability-entity-top">
+                            <div class="traceability-entity-title">
+                                <div class="traceability-entity-icon personnel">
+                                    <i class="fa-solid fa-user"></i>
+                                </div>
+
+                                <div>
+                                    <h3>@person.Name</h3>
+                                    <p>@person.Role</p>
+                                </div>
+                            </div>
+
+                            <span class="status-pill @productStatusClass(person.Status)">
+                                @person.Status
+                            </span>
+                        </div>
+
+                        <div class="traceability-entity-grid three-col">
+                            <div>
+                                <span>Rol</span>
+                                <strong>@person.Role</strong>
+                            </div>
+
+                            <div>
+                                <span>Certificación</span>
+                                <strong>@person.Certification</strong>
+                            </div>
+
+                            <div>
+                                <span>Turno</span>
+                                <strong>@person.Shift</strong>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </section>
+        }
+    </main>
+</div>

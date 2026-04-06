@@ -1,0 +1,106 @@
+@model TuProyectoMvc.Models.LoginViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Login";
+}
+
+<div class="login-shell">
+    <div class="login-grid container-xl">
+        <section class="login-branding">
+            <div class="brand-header">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-industry"></i>
+                </div>
+                <div>
+                    <h1>RouteDigital</h1>
+                    <p>Sistema de Digitalización Industrial</p>
+                </div>
+            </div>
+
+            <div class="hero-copy">
+                <h2>Digitalización de Hojas de Ruta</h2>
+                <p>Transforme sus procesos de manufactura con tecnología digital avanzada.</p>
+            </div>
+
+            <div class="feature-grid">
+                <article class="feature-card">
+                    <h3>Control en Tiempo Real</h3>
+                    <p>Monitoreo instantáneo de todos los procesos de producción.</p>
+                </article>
+                <article class="feature-card">
+                    <h3>Trazabilidad Completa</h3>
+                    <p>Registro detallado de cada paso y operador involucrado.</p>
+                </article>
+                <article class="feature-card">
+                    <h3>Formularios Digitales</h3>
+                    <p>Eliminación completa del papel en procesos industriales.</p>
+                </article>
+                <article class="feature-card">
+                    <h3>Análisis de Calidad</h3>
+                    <p>Métricas automáticas y reportes de rendimiento.</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="login-panel-wrap">
+            <div class="login-panel">
+                <div class="login-panel-header">
+                    <h3>Iniciar Sesión</h3>
+                    <p>Acceda al sistema con sus credenciales</p>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+                {
+                    <div class="alert alert-error">@Model.ErrorMessage</div>
+                }
+
+                <form asp-controller="Account" asp-action="Login" method="post" novalidate>
+                    @Html.AntiForgeryToken()
+
+                    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+                    <div class="form-group">
+                        <label asp-for="Username"></label>
+                        <div class="input-icon-wrap">
+                            <i class="fa-regular fa-user"></i>
+                            <input asp-for="Username" class="form-control" placeholder="Ingrese su usuario" />
+                        </div>
+                        <span asp-validation-for="Username" class="field-validation"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label asp-for="Password"></label>
+                        <div class="input-icon-wrap">
+                            <i class="fa-solid fa-lock"></i>
+                            <input asp-for="Password" class="form-control" placeholder="Ingrese su contraseña" />
+                        </div>
+                        <span asp-validation-for="Password" class="field-validation"></span>
+                    </div>
+
+                    <div class="demo-users-box">
+                        <h4>Acceso al sistema</h4>
+                        <ul>
+                            <li><strong>Usuario:</strong> su nombre de usuario registrado</li>
+                            <li><strong>Contraseña:</strong> la contraseña registrada en base de datos</li>
+                            <li><strong>Estado requerido:</strong> ACTIVO</li>
+                        </ul>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block">
+                        <i class="fa-solid fa-right-to-bracket"></i>
+                        Iniciar Sesión
+                    </button>
+                </form>
+
+                <div class="login-help-text">
+                    <span>¿Problemas para acceder?</span>
+                    <a href="#">Contactar soporte técnico</a>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

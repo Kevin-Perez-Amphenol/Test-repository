@@ -1,0 +1,521 @@
+@* ============================================================
+   Vista: RouteManagement/Index.cshtml
+   Basada en el estilo del proyecto de referencia adjuntado
+   ============================================================ *@
+@model TuProyectoMvc.Models.RouteManagementViewModel
+
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Gestión de Rutas";
+
+    /* ------------------------------------------------------------
+       Bandera para saber qué vista está activa
+       ------------------------------------------------------------ */
+    var isTemplates = Model.ViewMode == "templates";
+
+    /* ------------------------------------------------------------
+       Plantilla más usada para la tarjeta KPI
+       ------------------------------------------------------------ */
+    var mostUsedTemplate = Model.Templates
+        .OrderByDescending(t => t.TotalBatches)
+        .FirstOrDefault();
+
+    /* ------------------------------------------------------------
+       Texto legible del estatus de batch
+       ------------------------------------------------------------ */
+    Func<string, string> batchStatusText = status => status switch
+    {
+        "in-progress" => "En Proceso",
+        "completed" => "Completado",
+        "paused" => "En Pausa",
+        "failed" => "Fallido",
+        _ => status
+    };
+
+    /* ------------------------------------------------------------
+       Clase visual para el estatus del batch
+       ------------------------------------------------------------ */
+    Func<string, string> batchStatusClass = status => status switch
+    {
+        "in-progress" => "success",
+        "completed" => "success",
+        "paused" => "warning",
+        "failed" => "danger",
+        _ => "neutral"
+    };
+}
+
+<div class="app-shell route-management-page">
+    @* ============================================================
+       Encabezado superior
+       ============================================================ *@
+    <header class="app-header rm-header">
+        <div class="container-xl">
+            <div class="rm-header-top">
+                <div class="rm-header-left">
+                    @* Botón volver *@
+                    <a class="rm-back-link" asp-controller="Dashboard" asp-action="Index">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        <span>Volver</span>
+                    </a>
+
+                    @* Título principal *@
+                    <div class="rm-title-block">
+                        <h1>@(isTemplates ? "Plantillas de Hojas de Ruta" : "Lotes de Producción")</h1>
+                        <p>
+                            @(isTemplates
+                                                        ? "Plantillas importadas del sistema ADA por número de parte"
+                                                        : "Monitoreo de lotes activos en producción")
+                        </p>
+                    </div>
+                </div>
+
+                <div class="rm-header-actions">
+                    @* Cambio de vista templates / batches *@
+                    <div class="rm-segmented">
+                        <a asp-action="Index"
+                           asp-route-viewMode="templates"
+                           asp-route-searchTerm="@Model.SearchTerm"
+                           class="rm-segment @(isTemplates ? "active" : string.Empty)">
+                            <i class="fa-regular fa-file-lines"></i>
+                            Plantillas
+                        </a>
+
+                        <a asp-action="Index"
+                           asp-route-viewMode="batches"
+                           asp-route-searchTerm="@Model.SearchTerm"
+                           asp-route-filterStatus="@Model.FilterStatus"
+                           asp-route-filterLine="@Model.FilterLine"
+                           class="rm-segment @(!isTemplates ? "active" : string.Empty)">
+                            <i class="fa-regular fa-calendar"></i>
+                            Lotes Activos
+                        </a>
+                    </div>
+
+                    @* Acciones del encabezado *@
+                    <a class="btn btn-secondary" href="#">
+                        <i class="fa-solid fa-box-archive"></i>
+                        Historial
+                    </a>
+
+                    @if (isTemplates)
+                    {
+                        <a class="btn btn-secondary" href="#">
+                            <i class="fa-solid fa-up-right-from-square"></i>
+                            Abrir ADA
+                        </a>
+
+                        <button type="button" class="btn btn-primary">
+                            <i class="fa-solid fa-file-import"></i>
+                            Importar de ADA
+                        </button>
+                    }
+                    else
+                    {
+                        <a class="btn btn-primary" asp-controller="NewRouteCreation" asp-action="Index">
+                            <i class="fa-solid fa-plus"></i>
+                            Nuevo Lote
+                        </a>
+                    }
+                </div>
+            </div>
+
+            @if (isTemplates)
+            {
+                @* Indicadores de conexión / sincronización *@
+                <div class="rm-sync-row">
+                    <span class="rm-inline-info">
+                        <i class="fa-solid fa-database"></i>
+                        Conectado a: ADA System - Administración
+                    </span>
+
+                    <span class="rm-inline-info">
+                        <i class="fa-regular fa-paper-plane"></i>
+                        Última sincronización: @Model.LastSync
+                    </span>
+                </div>
+            }
+        </div>
+    </header>
+
+    <main class="container-xl module-page rm-page-body">
+        @* ============================================================
+           Filtros y búsqueda
+           ============================================================ *@
+        <section class="section-block rm-toolbar-card">
+            <form method="get" class="rm-toolbar-form">
+                @* Mantener el modo actual al filtrar *@
+                <input type="hidden" name="viewMode" value="@Model.ViewMode" />
+
+                <div class="rm-toolbar-main">
+                    <div class="search-box rm-search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text"
+                               name="searchTerm"
+                               value="@Model.SearchTerm"
+                               placeholder="@(isTemplates ? "Buscar por número de parte, nombre, cliente o ID..." : "Buscar lotes por plantilla, lote o supervisor...")" />
+                    </div>
+
+                    @if (!isTemplates)
+                    {
+                        @* Filtro por estatus para lotes *@
+                        <select class="simple-select rm-select" name="filterStatus">
+                            @if (Model.FilterStatus == "all")
+                            {
+                                <option value="all" selected>Todos los estatus</option>
+                            }
+                            else
+                            {
+                                <option value="all">Todos los estatus</option>
+                            }
+
+                            @if (Model.FilterStatus == "in-progress")
+                            {
+                                <option value="in-progress" selected>En Proceso</option>
+                            }
+                            else
+                            {
+                                <option value="in-progress">En Proceso</option>
+                            }
+
+                            @if (Model.FilterStatus == "completed")
+                            {
+                                <option value="completed" selected>Completado</option>
+                            }
+                            else
+                            {
+                                <option value="completed">Completado</option>
+                            }
+
+                            @if (Model.FilterStatus == "paused")
+                            {
+                                <option value="paused" selected>En Pausa</option>
+                            }
+                            else
+                            {
+                                <option value="paused">En Pausa</option>
+                            }
+
+                            @if (Model.FilterStatus == "failed")
+                            {
+                                <option value="failed" selected>Fallido</option>
+                            }
+                            else
+                            {
+                                <option value="failed">Fallido</option>
+                            }
+                        </select>
+
+                        @* Filtro por línea para lotes *@
+                        <select class="simple-select rm-select" name="filterLine">
+                            @if (Model.FilterLine == "all")
+                            {
+                                <option value="all" selected>Todas las líneas</option>
+                            }
+                            else
+                            {
+                                <option value="all">Todas las líneas</option>
+                            }
+
+                            @if (Model.FilterLine == "Línea A")
+                            {
+                                <option value="Línea A" selected>Línea A</option>
+                            }
+                            else
+                            {
+                                <option value="Línea A">Línea A</option>
+                            }
+
+                            @if (Model.FilterLine == "Línea B")
+                            {
+                                <option value="Línea B" selected>Línea B</option>
+                            }
+                            else
+                            {
+                                <option value="Línea B">Línea B</option>
+                            }
+
+                            @if (Model.FilterLine == "Línea C")
+                            {
+                                <option value="Línea C" selected>Línea C</option>
+                            }
+                            else
+                            {
+                                <option value="Línea C">Línea C</option>
+                            }
+
+                            @if (Model.FilterLine == "Línea D")
+                            {
+                                <option value="Línea D" selected>Línea D</option>
+                            }
+                            else
+                            {
+                                <option value="Línea D">Línea D</option>
+                            }
+                        </select>
+
+                        <button type="submit" class="btn btn-secondary rm-apply-btn">
+                            Aplicar
+                        </button>
+                    }
+                </div>
+
+                @if (isTemplates)
+                {
+                    @* Búsquedas rápidas como en el mockup *@
+                    <div class="rm-quick-searches">
+                        <span>Búsqueda rápida:</span>
+
+                        <a asp-action="Index" asp-route-viewMode="templates" asp-route-searchTerm="T6723" class="rm-quick-chip">
+                            T6723
+                        </a>
+
+                        <a asp-action="Index" asp-route-viewMode="templates" asp-route-searchTerm="T6713" class="rm-quick-chip">
+                            T6713
+                        </a>
+
+                        <a asp-action="Index" asp-route-viewMode="templates" asp-route-searchTerm="T3032" class="rm-quick-chip">
+                            T3032
+                        </a>
+                    </div>
+                }
+            </form>
+        </section>
+
+        @* ============================================================
+           KPIs
+           ============================================================ *@
+        @if (isTemplates)
+        {
+            <section class="stats-grid rm-stats-grid">
+                <article class="stat-card rm-stat-card">
+                    <div class="stat-card-top">
+                        <span>Total Plantillas</span>
+                        <i class="fa-regular fa-copy"></i>
+                    </div>
+                    <strong>@Model.TotalTemplates</strong>
+                </article>
+
+                <article class="stat-card rm-stat-card">
+                    <div class="stat-card-top">
+                        <span>Lotes Totales</span>
+                        <i class="fa-regular fa-calendar"></i>
+                    </div>
+                    <strong>@Model.Templates.Sum(t => t.TotalBatches)</strong>
+                </article>
+
+                <article class="stat-card rm-stat-card">
+                    <div class="stat-card-top">
+                        <span>Calidad Promedio</span>
+                        <i class="fa-regular fa-circle-check"></i>
+                    </div>
+                    <strong>@(Model.Templates.Any() ? Math.Round(Model.Templates.Average(t => t.AvgQuality), 1) : 0)%</strong>
+                </article>
+
+                <article class="stat-card rm-stat-card">
+                    <div class="stat-card-top">
+                        <span>Más Usada</span>
+                        <i class="fa-regular fa-file-lines"></i>
+                    </div>
+                    <strong>@(mostUsedTemplate?.Id ?? "N/A")</strong>
+                </article>
+            </section>
+        }
+        else
+        {
+            <section class="stats-grid rm-stats-grid">
+                <article class="stat-card rm-stat-card">
+                    <div class="stat-card-top">
+                        <span>Lotes Activos</span>
+                        <i class="fa-solid fa-play"></i>
+                    </div>
+                    <strong>@Model.ActiveBatches</strong>
+                </article>
+
+                <article class="stat-card rm-stat-card">
+                    <div class="stat-card-top">
+                        <span>Completados</span>
+                        <i class="fa-regular fa-circle-check"></i>
+                    </div>
+                    <strong>@Model.Batches.Count(b => b.Status == "completed")</strong>
+                </article>
+
+                <article class="stat-card rm-stat-card">
+                    <div class="stat-card-top">
+                        <span>Piezas en Proceso</span>
+                        <i class="fa-solid fa-boxes-stacked"></i>
+                    </div>
+                    <strong>@Model.PiecesInProcess</strong>
+                </article>
+
+                <article class="stat-card rm-stat-card">
+                    <div class="stat-card-top">
+                        <span>Calidad Promedio</span>
+                        <i class="fa-solid fa-chart-line"></i>
+                    </div>
+                    <strong>@Model.AverageQuality%</strong>
+                </article>
+            </section>
+        }
+
+        @* ============================================================
+           Lista principal
+           ============================================================ *@
+        @if (isTemplates)
+        {
+            <section class="rm-list-wrap">
+                @if (Model.Templates.Any())
+                {
+                    @foreach (var template in Model.Templates)
+                    {
+                        <article class="module-card rm-template-card">
+                            <div class="rm-template-top">
+                                <div class="rm-template-title">
+                                    <h3>@template.Id</h3>
+                                    <p>@template.Name</p>
+                                    <strong>Parte: @template.PartNumber</strong>
+                                </div>
+
+                                <div class="rm-template-head-badges">
+                                    <span class="mini-chip neutral">ADA System</span>
+                                    <span class="status-pill success">Sincronizado</span>
+                                </div>
+                            </div>
+
+                            <div class="rm-template-content">
+                                <div class="rm-template-info-grid">
+                                    <div>
+                                        <span>Cliente</span>
+                                        <strong>@template.Client</strong>
+                                    </div>
+                                    <div>
+                                        <span>Área</span>
+                                        <strong>@template.Area</strong>
+                                    </div>
+                                    <div>
+                                        <span>Departamento</span>
+                                        <strong>@template.Department</strong>
+                                    </div>
+                                    <div>
+                                        <span>Tipo de Documento</span>
+                                        <strong>@template.DocumentType</strong>
+                                    </div>
+                                </div>
+
+                                <div class="rm-template-processes">
+                                    <span>Procesos:</span>
+                                    <div class="process-chip-list">
+                                        @foreach (var process in template.Processes)
+                                        {
+                                            <span class="permission-pill">@process</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="rm-template-actions">
+                                <a class="btn btn-primary" asp-controller="NewRouteCreation" asp-action="Index">
+                                    <i class="fa-regular fa-circle-play"></i>
+                                    Crear Lote
+                                </a>
+
+                                <a class="btn btn-secondary" asp-controller="RouteSheet" asp-action="Index">
+                                    <i class="fa-regular fa-pen-to-square"></i>
+                                </a>
+
+                                <a class="btn btn-secondary" asp-controller="RouteSheet" asp-action="Index">
+                                    <i class="fa-solid fa-up-right-from-square"></i>
+                                </a>
+                            </div>
+                        </article>
+                    }
+                }
+                else
+                {
+                    <div class="rm-empty-state">
+                        <i class="fa-regular fa-file-lines"></i>
+                        <h3>No se encontraron plantillas</h3>
+                        <p>Intenta con otra búsqueda o importa documentos desde ADA.</p>
+                    </div>
+                }
+            </section>
+        }
+        else
+        {
+            <section class="rm-list-wrap">
+                @if (Model.Batches.Any())
+                {
+                    @foreach (var batch in Model.Batches)
+                    {
+                        <article class="module-card rm-batch-card">
+                            <div class="rm-batch-top">
+                                <div class="rm-batch-title">
+                                    <h3>@batch.BatchNumber</h3>
+                                    <p>@batch.TemplateName</p>
+                                </div>
+
+                                <span class="status-pill @batchStatusClass(batch.Status)">
+                                    @batchStatusText(batch.Status)
+                                </span>
+                            </div>
+
+                            <div class="rm-batch-info-grid">
+                                <div>
+                                    <span>Cliente</span>
+                                    <strong>@batch.Client</strong>
+                                </div>
+                                <div>
+                                    <span>Línea</span>
+                                    <strong>@batch.Line</strong>
+                                </div>
+                                <div>
+                                    <span>Supervisor</span>
+                                    <strong>@batch.Supervisor</strong>
+                                </div>
+                                <div>
+                                    <span>Cantidad</span>
+                                    <strong>@batch.Quantity pcs</strong>
+                                </div>
+                            </div>
+
+                            <div class="rm-batch-inline-meta">
+                                <span><i class="fa-solid fa-users"></i> @batch.Operators operadores</span>
+                                <span><i class="fa-solid fa-gears"></i> @batch.CurrentStation</span>
+                                <span><i class="fa-regular fa-circle-check"></i> Calidad: @batch.Quality%</span>
+                            </div>
+
+                            <div class="progress-block rm-progress-block">
+                                <div class="progress-labels">
+                                    <span>Progreso (@batch.Completed/@batch.Total estaciones)</span>
+                                    <strong>@batch.Progress%</strong>
+                                </div>
+
+                                <div class="progress-bar">
+                                    <div class="progress-value" style="width:@batch.Progress%"></div>
+                                </div>
+                            </div>
+
+                            <div class="rm-batch-actions">
+                                <a class="btn btn-secondary" asp-controller="ProcessTracking" asp-action="Index">
+                                    <i class="fa-solid fa-pen"></i>
+                                </a>
+
+                                <a class="btn btn-secondary" asp-controller="ProcessTracking" asp-action="Index">
+                                    <i class="fa-solid fa-ellipsis"></i>
+                                </a>
+                            </div>
+                        </article>
+                    }
+                }
+                else
+                {
+                    <div class="rm-empty-state">
+                        <i class="fa-regular fa-calendar"></i>
+                        <h3>No se encontraron lotes</h3>
+                        <p>Ajusta los filtros o crea un nuevo lote de producción.</p>
+                    </div>
+                }
+            </section>
+        }
+    </main>
+</div>

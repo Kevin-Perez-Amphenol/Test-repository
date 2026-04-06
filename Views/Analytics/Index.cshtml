@@ -1,0 +1,507 @@
+@* ============================================================
+   Vista: AdvancedAnalytics/Index.cshtml
+   Basada en el estilo del proyecto de referencia
+   ============================================================ *@
+@model GM_Web.Models.AdvancedAnalyticsViewModel
+
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Análisis Avanzado";
+
+    // ------------------------------------------------------------
+    // Devuelve el ancho en porcentaje para barras CSS
+    // ------------------------------------------------------------
+    string Percent(decimal value)
+    {
+        return value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    }
+
+    // ------------------------------------------------------------
+    // Variación visual para tiempo de ciclo
+    // ------------------------------------------------------------
+    string VarianceClass(int variance)
+    {
+        if (variance > 0) return "warning";
+        if (variance < 0) return "success";
+        return "secondary";
+    }
+
+    // ------------------------------------------------------------
+    // Texto para eficiencia
+    // ------------------------------------------------------------
+    string EfficiencyBadge(decimal efficiency)
+    {
+        return efficiency >= 100 ? "Sobre objetivo" : "Bajo objetivo";
+    }
+
+    // ------------------------------------------------------------
+    // Clase visual para eficiencia
+    // ------------------------------------------------------------
+    string EfficiencyClass(decimal efficiency)
+    {
+        return efficiency >= 100 ? "success" : "secondary";
+    }
+
+    // ------------------------------------------------------------
+    // Máximos para escalar barras visuales
+    // ------------------------------------------------------------
+    var maxProduced = Model.ProductionLines != null && Model.ProductionLines.Count > 0
+        ? Model.ProductionLines.Max(x => x.Produced > x.Target ? x.Produced : x.Target)
+        : 1;
+
+    var maxDefects = Model.ParetoDefects != null && Model.ParetoDefects.Count > 0
+        ? Model.ParetoDefects.Max(x => x.Count)
+        : 1;
+
+    var maxDowntime = Model.DowntimeReasons != null && Model.DowntimeReasons.Count > 0
+        ? Model.DowntimeReasons.Max(x => x.Minutes)
+        : 1;
+}
+
+<div class="app-shell analytics-page">
+    @* ============================================================
+       Encabezado principal
+       ============================================================ *@
+    <header class="app-header analytics-header">
+        <div class="container-xl header-flex analytics-header-flex">
+            <div class="brand-header compact">
+                <div class="brand-icon small">
+                    <i class="fa-solid fa-chart-line"></i>
+                </div>
+                <div>
+                    <h1>Análisis Avanzado</h1>
+                    <p>Métricas OEE, producción, calidad, eficiencia y tiempos muertos</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container-xl module-page">
+        @* ============================================================
+           Filtros
+           ============================================================ *@
+        <section class="section-block analytics-filter-card">
+            <div class="section-header">
+                <h2>Filtros</h2>
+                <p>Selecciona línea y período para concentrar el análisis.</p>
+            </div>
+
+            <form method="get" class="analytics-filter-grid">
+                @* Se conserva la pestaña activa al filtrar *@
+                <input type="hidden" name="activeTab" value="@Model.ActiveTab" />
+
+                <div class="form-group">
+                    <label>Línea de Producción</label>
+                    <select class="simple-select" name="selectedLine">
+                        <option value="all" selected="@(Model.SelectedLine == "all")">Todas las líneas</option>
+                        <option value="lineA" selected="@(Model.SelectedLine == "lineA")">Línea A</option>
+                        <option value="lineB" selected="@(Model.SelectedLine == "lineB")">Línea B</option>
+                        <option value="lineC" selected="@(Model.SelectedLine == "lineC")">Línea C</option>
+                        <option value="lineD" selected="@(Model.SelectedLine == "lineD")">Línea D</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Período</label>
+                    <select class="simple-select" name="selectedPeriod">
+                        <option value="today" selected="@(Model.SelectedPeriod == "today")">Hoy</option>
+                        <option value="week" selected="@(Model.SelectedPeriod == "week")">Esta Semana</option>
+                        <option value="month" selected="@(Model.SelectedPeriod == "month")">Este Mes</option>
+                        <option value="quarter" selected="@(Model.SelectedPeriod == "quarter")">Este Trimestre</option>
+                    </select>
+                </div>
+
+                <div class="analytics-filter-actions">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-filter"></i>
+                        Aplicar
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        @* ============================================================
+           Tabs principales
+           ============================================================ *@
+        <section class="section-block compact-block analytics-tab-shell">
+            <div class="segmented-control analytics-segmented-control">
+                <a class="segment @(Model.ActiveTab == "oee" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="oee"
+                   asp-route-selectedLine="@Model.SelectedLine"
+                   asp-route-selectedPeriod="@Model.SelectedPeriod">
+                    OEE
+                </a>
+
+                <a class="segment @(Model.ActiveTab == "production" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="production"
+                   asp-route-selectedLine="@Model.SelectedLine"
+                   asp-route-selectedPeriod="@Model.SelectedPeriod">
+                    Producción
+                </a>
+
+                <a class="segment @(Model.ActiveTab == "quality" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="quality"
+                   asp-route-selectedLine="@Model.SelectedLine"
+                   asp-route-selectedPeriod="@Model.SelectedPeriod">
+                    Calidad
+                </a>
+
+                <a class="segment @(Model.ActiveTab == "efficiency" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="efficiency"
+                   asp-route-selectedLine="@Model.SelectedLine"
+                   asp-route-selectedPeriod="@Model.SelectedPeriod">
+                    Eficiencia
+                </a>
+
+                <a class="segment @(Model.ActiveTab == "downtime" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="downtime"
+                   asp-route-selectedLine="@Model.SelectedLine"
+                   asp-route-selectedPeriod="@Model.SelectedPeriod">
+                    Tiempos Muertos
+                </a>
+            </div>
+        </section>
+
+        @* ============================================================
+           Pestaña OEE
+           ============================================================ *@
+        @if (Model.ActiveTab == "oee")
+        {
+            <section class="stats-grid analytics-stats-grid">
+                <article class="stat-card analytics-stat-card">
+                    <div class="stat-card-top">
+                        <span>OEE General</span>
+                        <i class="fa-solid fa-chart-column"></i>
+                    </div>
+                    <strong>@Model.OeeOverall.ToString("0.0")%</strong>
+                    <small>World Class: ≥85%</small>
+                </article>
+
+                <article class="stat-card analytics-stat-card">
+                    <div class="stat-card-top">
+                        <span>Disponibilidad</span>
+                        <i class="fa-solid fa-wave-square"></i>
+                    </div>
+                    <strong>@Model.OeeAvailability.ToString("0.0")%</strong>
+                    <small>Tiempo productivo</small>
+                </article>
+
+                <article class="stat-card analytics-stat-card">
+                    <div class="stat-card-top">
+                        <span>Rendimiento</span>
+                        <i class="fa-solid fa-arrow-trend-up"></i>
+                    </div>
+                    <strong>@Model.OeePerformance.ToString("0.0")%</strong>
+                    <small>Vs tiempo ciclo</small>
+                </article>
+
+                <article class="stat-card analytics-stat-card">
+                    <div class="stat-card-top">
+                        <span>Calidad</span>
+                        <i class="fa-solid fa-award"></i>
+                    </div>
+                    <strong>@Model.OeeQuality.ToString("0.0")%</strong>
+                    <small>Piezas buenas</small>
+                </article>
+            </section>
+
+            <section class="analytics-two-col">
+                <article class="section-block analytics-panel">
+                    <div class="section-header">
+                        <h2>Cálculo OEE</h2>
+                        <p>Overall Equipment Effectiveness</p>
+                    </div>
+
+                    <div class="analytics-formula-box">
+                        <p class="analytics-formula-label">Fórmula:</p>
+                        <p class="analytics-formula">OEE = Disponibilidad × Rendimiento × Calidad</p>
+                        <p class="analytics-formula-detail">
+                            @Model.OeeAvailability.ToString("0.0")% ×
+                            @Model.OeePerformance.ToString("0.0")% ×
+                            @Model.OeeQuality.ToString("0.0")% =
+                            @Model.OeeOverall.ToString("0.0")%
+                        </p>
+                    </div>
+                </article>
+
+                <article class="section-block analytics-panel">
+                    <div class="section-header">
+                        <h2>Desglose Visual</h2>
+                        <p>Composición del OEE por factor</p>
+                    </div>
+
+                    <div class="analytics-bar-list">
+                        <div class="analytics-bar-row">
+                            <div class="analytics-bar-copy">
+                                <span>Disponibilidad</span>
+                                <strong>@Model.OeeAvailability.ToString("0.0")%</strong>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-value" style="width:@Percent(Model.OeeAvailability)"></div>
+                            </div>
+                        </div>
+
+                        <div class="analytics-bar-row">
+                            <div class="analytics-bar-copy">
+                                <span>Rendimiento</span>
+                                <strong>@Model.OeePerformance.ToString("0.0")%</strong>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-value" style="width:@Percent(Model.OeePerformance)"></div>
+                            </div>
+                        </div>
+
+                        <div class="analytics-bar-row">
+                            <div class="analytics-bar-copy">
+                                <span>Calidad</span>
+                                <strong>@Model.OeeQuality.ToString("0.0")%</strong>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-value" style="width:@Percent(Model.OeeQuality)"></div>
+                            </div>
+                        </div>
+
+                        <div class="analytics-bar-row overall">
+                            <div class="analytics-bar-copy">
+                                <span>OEE General</span>
+                                <strong>@Model.OeeOverall.ToString("0.0")%</strong>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-value" style="width:@Percent(Model.OeeOverall)"></div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </section>
+        }
+        @* ============================================================
+           Pestaña Producción
+           ============================================================ *@
+        else if (Model.ActiveTab == "production")
+        {
+            <section class="section-block analytics-panel">
+                <div class="section-header">
+                    <h2>Producción por Línea</h2>
+                    <p>Comparación producido vs objetivo</p>
+                </div>
+
+                <div class="analytics-production-list">
+                    @foreach (var line in Model.ProductionLines)
+                    {
+                        var producedPercent = maxProduced == 0 ? 0 : (line.Produced * 100m / maxProduced);
+                        var targetPercent = maxProduced == 0 ? 0 : (line.Target * 100m / maxProduced);
+
+                        <div class="analytics-production-card">
+                            <div class="analytics-production-top">
+                                <h3>@line.Line</h3>
+                                <span class="mini-chip @EfficiencyClass(line.Efficiency)">
+                                    @EfficiencyBadge(line.Efficiency)
+                                </span>
+                            </div>
+
+                            <div class="analytics-production-values">
+                                <div>
+                                    <span>Producido</span>
+                                    <strong>@line.Produced</strong>
+                                </div>
+
+                                <div>
+                                    <span>Objetivo</span>
+                                    <strong>@line.Target</strong>
+                                </div>
+
+                                <div>
+                                    <span>Eficiencia</span>
+                                    <strong>@line.Efficiency.ToString("0.0")%</strong>
+                                </div>
+                            </div>
+
+                            <div class="analytics-double-bar">
+                                <div class="analytics-double-row">
+                                    <span>Producido</span>
+                                    <div class="progress-bar">
+                                        <div class="progress-value" style="width:@Percent(producedPercent)"></div>
+                                    </div>
+                                </div>
+
+                                <div class="analytics-double-row target">
+                                    <span>Objetivo</span>
+                                    <div class="progress-bar">
+                                        <div class="progress-value" style="width:@Percent(targetPercent)"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+        @* ============================================================
+           Pestaña Calidad
+           ============================================================ *@
+        else if (Model.ActiveTab == "quality")
+        {
+            <section class="analytics-two-col">
+                <article class="section-block analytics-panel">
+                    <div class="section-header">
+                        <h2>Tendencia de Calidad (FPY)</h2>
+                        <p>First Pass Yield - período seleccionado</p>
+                    </div>
+
+                    <div class="analytics-trend-list">
+                        @foreach (var item in Model.QualityTrend)
+                        {
+                            <div class="analytics-trend-row">
+                                <div class="analytics-trend-label">
+                                    <strong>@item.Day</strong>
+                                    <span>Defectos: @item.Defects</span>
+                                </div>
+
+                                <div class="analytics-trend-bar-wrap">
+                                    <div class="progress-bar">
+                                        <div class="progress-value" style="width:@Percent(item.Fpy)"></div>
+                                    </div>
+                                </div>
+
+                                <div class="analytics-trend-value">
+                                    @item.Fpy.ToString("0.0")%
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </article>
+
+                <article class="section-block analytics-panel">
+                    <div class="section-header">
+                        <h2>Análisis de Pareto</h2>
+                        <p>Principales causas de defectos</p>
+                    </div>
+
+                    <div class="analytics-pareto-list">
+                        @foreach (var defect in Model.ParetoDefects)
+                        {
+                            var defectBar = maxDefects == 0 ? 0 : (defect.Count * 100m / maxDefects);
+
+                            <div class="analytics-pareto-row">
+                                <div class="analytics-pareto-head">
+                                    <strong>@defect.Defect</strong>
+                                    <span>@defect.Count casos · @defect.Percentage.ToString("0.0")% acumulado</span>
+                                </div>
+
+                                <div class="analytics-pareto-bars">
+                                    <div class="progress-bar">
+                                        <div class="progress-value" style="width:@Percent(defectBar)"></div>
+                                    </div>
+
+                                    <div class="analytics-pareto-percentage">
+                                        @defect.Percentage.ToString("0.0")%
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </article>
+            </section>
+        }
+        @* ============================================================
+           Pestaña Eficiencia
+           ============================================================ *@
+        else if (Model.ActiveTab == "efficiency")
+        {
+            <section class="section-block analytics-panel">
+                <div class="section-header">
+                    <h2>Tiempos de Ciclo por Proceso</h2>
+                    <p>Comparación contra objetivo</p>
+                </div>
+
+                <div class="analytics-cycle-grid">
+                    @foreach (var process in Model.CycleTimes)
+                    {
+                        <div class="analytics-cycle-card">
+                            <div class="analytics-cycle-top">
+                                <h3>@process.Process</h3>
+
+                                <span class="mini-chip @VarianceClass(process.Variance)">
+                                    @(process.Variance > 0 ? "+" : "")@process.Variance s
+                                </span>
+                            </div>
+
+                            <div class="analytics-cycle-values">
+                                <div>
+                                    <span>Promedio</span>
+                                    <strong>@process.Average s</strong>
+                                </div>
+
+                                <div>
+                                    <span>Objetivo</span>
+                                    <strong>@process.Target s</strong>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+        @* ============================================================
+           Pestaña Tiempos Muertos
+           ============================================================ *@
+        else
+        {
+            <section class="analytics-two-col">
+                <article class="section-block analytics-panel">
+                    <div class="section-header">
+                        <h2>Análisis de Tiempos Muertos</h2>
+                        <p>Principales causas de paro</p>
+                    </div>
+
+                    <div class="analytics-downtime-list">
+                        @foreach (var item in Model.DowntimeReasons)
+                        {
+                            var downtimePercent = maxDowntime == 0 ? 0 : (item.Minutes * 100m / maxDowntime);
+
+                            <div class="analytics-downtime-row">
+                                <div class="analytics-downtime-copy">
+                                    <strong>@item.Reason</strong>
+                                    <span>@item.Minutes min</span>
+                                </div>
+
+                                <div class="progress-bar">
+                                    <div class="progress-value" style="width:@Percent(downtimePercent)"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </article>
+
+                <article class="section-block analytics-panel">
+                    <div class="section-header">
+                        <h2>Indicadores de Mantenimiento</h2>
+                        <p>Resumen del período</p>
+                    </div>
+
+                    <div class="analytics-kpi-stack">
+                        <div class="analytics-kpi-box">
+                            <span>Tiempo Total Muerto</span>
+                            <strong>@Model.TotalDowntimeMinutes min</strong>
+                        </div>
+
+                        <div class="analytics-kpi-box">
+                            <span>MTBF</span>
+                            <strong>@Model.MtbfHours.ToString("0.0") hrs</strong>
+                        </div>
+
+                        <div class="analytics-kpi-box">
+                            <span>MTTR</span>
+                            <strong>@Model.MttrHours.ToString("0.0") hrs</strong>
+                        </div>
+                    </div>
+                </article>
+            </section>
+        }
+    </main>
+</div>

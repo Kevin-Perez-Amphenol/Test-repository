@@ -1,0 +1,28 @@
+@model TuProyectoMvc.Models.ProcessTrackingViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Seguimiento de Procesos";
+}
+
+<div class="app-shell">
+    <header class="app-header"><div class="container-xl header-flex"><div class="brand-header compact"><div class="brand-icon small"><i class="fa-solid fa-timeline"></i></div><div><h1>Seguimiento de Procesos</h1><p>Línea de tiempo de lotes y métricas</p></div></div><div class="header-actions"><a class="btn btn-secondary" asp-controller="RouteManagement" asp-action="Index"><i class="fa-solid fa-arrow-left"></i> Volver</a></div></div></header>
+    <main class="container-xl module-page">
+        <section class="module-two-col">
+            <article class="section-block"><div class="section-header"><h2>Lotes activos</h2><p>Selecciona uno para ver el detalle.</p></div><div class="compact-list">@foreach (var lot in Model.Lots){<a class="list-row-card link-row" asp-action="Index" asp-route-activeTab="@Model.ActiveTab" asp-route-selectedLotId="@lot.Id"><div><strong>@lot.Id</strong><p>@lot.PartNumber · @lot.Client</p></div><div class="meta-mini-stack"><span class="mini-chip @(lot.Status == "completed" ? "success" : lot.Status == "in-progress" ? "warning" : "neutral")">@lot.Status</span><small>@lot.Line</small><small>@lot.ProgressLabel</small></div></a>}</div></article>
+            <article class="section-block"><div class="section-header"><h2>@Model.SelectedLot.Id</h2><p>@Model.SelectedLot.PartNumber · @Model.SelectedLot.Client</p></div><div class="segmented-control"><a class="segment @(Model.ActiveTab == "timeline" ? "active" : string.Empty)" asp-action="Index" asp-route-activeTab="timeline" asp-route-selectedLotId="@Model.SelectedLotId">Línea de tiempo</a><a class="segment @(Model.ActiveTab == "quality" ? "active" : string.Empty)" asp-action="Index" asp-route-activeTab="quality" asp-route-selectedLotId="@Model.SelectedLotId">Calidad</a><a class="segment @(Model.ActiveTab == "analytics" ? "active" : string.Empty)" asp-action="Index" asp-route-activeTab="analytics" asp-route-selectedLotId="@Model.SelectedLotId">Análisis</a></div>
+                @if (Model.ActiveTab == "timeline")
+                {
+                    <div class="top-space process-step-list">@foreach (var step in Model.Steps){<div class="process-link-card @(step.Status == "in-progress" ? "selected" : string.Empty)"><div class="process-link-top"><span class="process-icon"><i class="fa-solid fa-gear"></i></span><div><strong>@step.Name</strong><small>@step.Timestamp · Op @step.Operator · @step.Duration</small></div></div><div class="route-footer-meta"><span class="mini-chip @(step.Status == "completed" ? "success" : step.Status == "in-progress" ? "warning" : "neutral")">@step.Status</span></div></div>}</div>
+                }
+                else if (Model.ActiveTab == "quality")
+                {
+                    <div class="top-space compact-list">@foreach (var metric in Model.Metrics){<div class="list-row-card"><div><strong>@metric.Label</strong><p>@metric.Subtitle</p></div><span class="mini-chip success">@metric.Value</span></div>}@foreach (var alert in Model.Alerts){<div class="list-row-card"><div><strong>Alerta</strong><p>@alert</p></div><span class="mini-chip warning">Pendiente</span></div>}</div>
+                }
+                else
+                {
+                    <div class="top-space analytics-bars">@{ var maxValue = Model.Bottlenecks.Max(x => x.Value); }@foreach (var item in Model.Bottlenecks){ var width = (item.Value / maxValue) * 100; <div class="bar-row"><span>@item.Label</span><div class="bar-track"><div class="bar-fill" style="width:@width%"></div></div><strong>@item.Value @item.Subtitle</strong></div>}</div>
+                }
+            </article>
+        </section>
+    </main>
+</div>

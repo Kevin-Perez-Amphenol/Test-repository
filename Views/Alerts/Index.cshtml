@@ -1,0 +1,611 @@
+@* ============================================================
+   Vista: Alerts/Index.cshtml
+   Basada en el estilo del proyecto de referencia adjuntado
+   Usa el modelo actual del proyecto GM-Web
+   ============================================================ *@
+@model TuProyectoMvc.Models.AlertsViewModel
+
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Alertas Inteligentes";
+
+    /* ------------------------------------------------------------
+       Función para asignar clase visual por prioridad
+       ------------------------------------------------------------ */
+    Func<string, string> priorityClass = priority => priority switch
+    {
+        "Alta" => "danger",
+        "Media" => "warning",
+        "Baja" => "secondary",
+        _ => "secondary"
+    };
+
+    /* ------------------------------------------------------------
+       Función para asignar clase visual por estatus
+       ------------------------------------------------------------ */
+    Func<string, string> statusClass = status => status switch
+    {
+        "Pendiente" => "warning",
+        "Leída" => "secondary",
+        "Resuelta" => "success",
+        "Descartada" => "secondary",
+        _ => "secondary"
+    };
+
+    /* ------------------------------------------------------------
+       Función para icono según tipo de alerta
+       ------------------------------------------------------------ */
+    Func<string, string> typeIcon = type => type switch
+    {
+        "Calidad" => "fa-solid fa-circle-check",
+        "Producción" => "fa-solid fa-industry",
+        "Mantenimiento" => "fa-solid fa-screwdriver-wrench",
+        "Material" => "fa-solid fa-boxes-stacked",
+        "Sistema" => "fa-solid fa-server",
+        _ => "fa-solid fa-bell"
+    };
+}
+
+<div class="app-shell alerts-smart-page">
+    @* ============================================================
+       Encabezado principal
+       ============================================================ *@
+    <header class="app-header alerts-smart-header">
+        <div class="container-xl header-flex alerts-smart-header-flex">
+            <div class="brand-header compact">
+                <div class="brand-icon small">
+                    <i class="fa-solid fa-bell"></i>
+                </div>
+                <div>
+                    <h1>Sistema de Alertas Inteligentes</h1>
+                    <p>Monitoreo, priorización y seguimiento de incidencias operativas</p>
+                </div>
+            </div>
+
+            <div class="header-actions alerts-smart-header-actions">
+                @* Indicador visual de monitoreo *@
+                <span class="mini-chip success">
+                    <i class="fa-solid fa-tower-broadcast"></i>
+                    Monitoreo activo
+                </span>
+
+                @* Botón para volver al dashboard *@
+                <a class="btn btn-secondary" asp-controller="Dashboard" asp-action="Index">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    Volver
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container-xl module-page">
+        @* ============================================================
+           Tarjetas KPI principales
+           ============================================================ *@
+        <section class="stats-grid alerts-smart-stats-grid">
+            <article class="stat-card alerts-smart-stat-card">
+                <div class="stat-card-top">
+                    <span>Alertas Pendientes</span>
+                    <i class="fa-solid fa-bell"></i>
+                </div>
+                <strong id="alertsPendingCount">@Model.PendingCount</strong>
+                <small>Requieren atención inmediata</small>
+            </article>
+
+            <article class="stat-card alerts-smart-stat-card">
+                <div class="stat-card-top">
+                    <span>Prioridad Alta</span>
+                    <i class="fa-solid fa-fire"></i>
+                </div>
+                <strong id="alertsHighCount">@Model.HighPriorityCount</strong>
+                <small>Impacto alto en operación</small>
+            </article>
+
+            <article class="stat-card alerts-smart-stat-card">
+                <div class="stat-card-top">
+                    <span>Resueltas Hoy</span>
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <strong id="alertsResolvedCount">@Model.ResolvedToday</strong>
+                <small>Cierre del día</small>
+            </article>
+        </section>
+
+        @* ============================================================
+           Filtros principales
+           ============================================================ *@
+        <section class="section-block compact-block alerts-toolbar-card">
+            <div class="section-header">
+                <h2>Filtros</h2>
+                <p>Personaliza la vista de alertas por tipo, prioridad y estado.</p>
+            </div>
+
+            <form method="get" class="filter-grid alerts-smart-filter-grid">
+                @* Campo de búsqueda general *@
+                <div class="search-box large-search">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text"
+                           name="searchTerm"
+                           value="@Model.SearchTerm"
+                           placeholder="Buscar por título, mensaje o entidad..." />
+                </div>
+
+                @* Filtro por tipo *@
+                <select class="simple-select" name="filterType">
+                    @if (Model.FilterType == "all")
+                    {
+                        <option value="all" selected>Todos los tipos</option>
+                    }
+                    else
+                    {
+                        <option value="all">Todos los tipos</option>
+                    }
+
+                    @foreach (var type in new[] { "Calidad", "Producción", "Mantenimiento", "Material", "Sistema" })
+                    {
+                        if (Model.FilterType == type)
+                        {
+                            <option value="@type" selected>@type</option>
+                        }
+                        else
+                        {
+                            <option value="@type">@type</option>
+                        }
+                    }
+                </select>
+
+                @* Filtro por prioridad *@
+                <select class="simple-select" name="filterPriority">
+                    @if (Model.FilterPriority == "all")
+                    {
+                        <option value="all" selected>Todas las prioridades</option>
+                    }
+                    else
+                    {
+                        <option value="all">Todas las prioridades</option>
+                    }
+
+                    @foreach (var priority in new[] { "Alta", "Media", "Baja" })
+                    {
+                        if (Model.FilterPriority == priority)
+                        {
+                            <option value="@priority" selected>@priority</option>
+                        }
+                        else
+                        {
+                            <option value="@priority">@priority</option>
+                        }
+                    }
+                </select>
+
+                @* Filtro por estado *@
+                <select class="simple-select" name="filterStatus">
+                    @if (Model.FilterStatus == "all")
+                    {
+                        <option value="all" selected>Todos los estados</option>
+                    }
+                    else
+                    {
+                        <option value="all">Todos los estados</option>
+                    }
+
+                    @foreach (var status in new[] { "Pendiente", "Leída", "Resuelta", "Descartada" })
+                    {
+                        if (Model.FilterStatus == status)
+                        {
+                            <option value="@status" selected>@status</option>
+                        }
+                        else
+                        {
+                            <option value="@status">@status</option>
+                        }
+                    }
+                </select>
+
+                @* Botón para aplicar filtros *@
+                <button type="submit" class="btn btn-primary alerts-filter-btn">
+                    <i class="fa-solid fa-sliders"></i>
+                    Aplicar filtros
+                </button>
+            </form>
+        </section>
+
+        @* ============================================================
+           Layout principal: lista + configuración
+           ============================================================ *@
+        <section class="alerts-smart-layout">
+            @* ========================================================
+               Columna izquierda: alertas
+               ======================================================== *@
+            <article class="section-block alerts-smart-list-card">
+                <div class="section-header alerts-list-header">
+                    <div>
+                        <h2>Alertas Activas</h2>
+                        <p>
+                            Mostrando
+                            <strong id="alertsVisibleCount">@Model.Alerts.Count</strong>
+                            alertas en pantalla
+                        </p>
+                    </div>
+
+                    <div class="route-footer-meta">
+                        <span class="mini-chip neutral">
+                            <i class="fa-solid fa-filter"></i>
+                            Estado: @Model.FilterStatus
+                        </span>
+                        <span class="mini-chip neutral">
+                            <i class="fa-solid fa-layer-group"></i>
+                            Tipo: @Model.FilterType
+                        </span>
+                    </div>
+                </div>
+
+                @if (Model.Alerts.Any())
+                {
+                    <div class="alerts-smart-list">
+                        @foreach (var alert in Model.Alerts)
+                        {
+                            <div class="alerts-smart-card"
+                                 data-alert-card
+                                 data-priority="@alert.Priority"
+                                 data-status="@alert.Status">
+
+                                <div class="alerts-smart-card-top">
+                                    @* Icono lateral del tipo de alerta *@
+                                    <div class="alerts-smart-icon">
+                                        <i class="@typeIcon(alert.Type)"></i>
+                                    </div>
+
+                                    @* Contenido principal de la alerta *@
+                                    <div class="alerts-smart-content">
+                                        <div class="alerts-smart-title-row">
+                                            <h3>@alert.Title</h3>
+
+                                            <div class="route-footer-meta">
+                                                <span class="mini-chip @priorityClass(alert.Priority)">
+                                                    @alert.Priority
+                                                </span>
+
+                                                <span class="mini-chip neutral">
+                                                    @alert.Type
+                                                </span>
+
+                                                <span class="status-pill @statusClass(alert.Status) alerts-status-pill">
+                                                    @alert.Status
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <p class="alerts-smart-message">@alert.Message</p>
+
+                                        <div class="alerts-smart-meta">
+                                            <span class="mini-chip neutral">
+                                                <i class="fa-solid fa-hashtag"></i>
+                                                @alert.Id
+                                            </span>
+
+                                            <span class="mini-chip neutral">
+                                                <i class="fa-solid fa-fingerprint"></i>
+                                                @alert.EntityId
+                                            </span>
+
+                                            <span class="mini-chip neutral">
+                                                <i class="fa-regular fa-clock"></i>
+                                                @alert.CreatedAt
+                                            </span>
+
+                                            <span class="mini-chip neutral">
+                                                <i class="fa-solid fa-user"></i>
+                                                @alert.AssignedTo
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @* Acciones visuales de la alerta
+                                   Nota: son acciones locales del front para vista previa visual *@
+                                <div class="alerts-smart-actions">
+                                    @if (alert.Status == "Pendiente")
+                                    {
+                                        <button type="button"
+                                                class="btn btn-secondary"
+                                                data-alert-action="Leída">
+                                            <i class="fa-regular fa-envelope-open"></i>
+                                            Marcar leída
+                                        </button>
+
+                                        <button type="button"
+                                                class="btn btn-primary"
+                                                data-alert-action="Resuelta">
+                                            <i class="fa-solid fa-circle-check"></i>
+                                            Resolver
+                                        </button>
+
+                                        <button type="button"
+                                                class="btn btn-secondary"
+                                                data-alert-action="Descartada">
+                                            <i class="fa-solid fa-xmark"></i>
+                                            Descartar
+                                        </button>
+                                    }
+                                    else if (alert.Status == "Leída")
+                                    {
+                                        <button type="button"
+                                                class="btn btn-primary"
+                                                data-alert-action="Resuelta">
+                                            <i class="fa-solid fa-circle-check"></i>
+                                            Resolver
+                                        </button>
+
+                                        <button type="button"
+                                                class="btn btn-secondary"
+                                                data-alert-action="Descartada">
+                                            <i class="fa-solid fa-xmark"></i>
+                                            Descartar
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="mini-chip neutral">
+                                            <i class="fa-solid fa-check"></i>
+                                            Sin acciones pendientes
+                                        </span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="alerts-empty-state">
+                        <i class="fa-regular fa-bell-slash"></i>
+                        <h3>No hay alertas que coincidan con los filtros</h3>
+                        <p>Prueba con otra búsqueda o cambia las condiciones del filtro.</p>
+                    </div>
+                }
+            </article>
+
+            @* ========================================================
+               Columna derecha: configuración de alertas
+               ======================================================== *@
+            <aside class="section-block alerts-smart-side-card">
+                <div class="section-header">
+                    <h2>Configuración</h2>
+                    <p>Reglas activas y canales de notificación del sistema.</p>
+                </div>
+
+                @* Tabs visuales para reglas y notificaciones *@
+                <div class="segmented-control alerts-tabs-control">
+                    <button type="button"
+                            class="segment active"
+                            data-alert-tab="rules">
+                        Reglas
+                    </button>
+
+                    <button type="button"
+                            class="segment"
+                            data-alert-tab="channels">
+                        Notificaciones
+                    </button>
+                </div>
+
+                @* Panel de reglas *@
+                <div class="alerts-tab-panel top-space" data-alert-panel="rules">
+                    <div class="compact-list alerts-config-list">
+                        @foreach (var rule in Model.Rules)
+                        {
+                            <div class="list-row-card alerts-config-row">
+                                <div class="alerts-config-copy">
+                                    <strong>@rule.Title</strong>
+                                    <p>@rule.Condition</p>
+                                </div>
+
+                                <div class="meta-mini-stack alerts-config-meta">
+                                    <span class="mini-chip @priorityClass(rule.Priority)">
+                                        @rule.Priority
+                                    </span>
+
+                                    <small>@rule.Destination</small>
+
+                                    @if (rule.Enabled)
+                                    {
+                                        <span class="status-pill success">Activa</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-pill secondary">Inactiva</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                @* Panel de canales *@
+                <div class="alerts-tab-panel top-space" data-alert-panel="channels" hidden>
+                    <div class="compact-list alerts-config-list">
+                        @foreach (var channel in Model.NotificationChannels)
+                        {
+                            <div class="list-row-card alerts-config-row">
+                                <div class="alerts-config-copy">
+                                    <strong>@channel.Name</strong>
+                                    <p>@channel.Events</p>
+                                </div>
+
+                                <div class="meta-mini-stack alerts-config-meta">
+                                    <small>@channel.Destination</small>
+
+                                    @if (channel.Enabled)
+                                    {
+                                        <span class="status-pill success">Activo</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-pill secondary">Inactivo</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </aside>
+        </section>
+    </main>
+</div>
+
+@section Scripts {
+    <script>
+        /* ============================================================
+           Script local de la vista
+           - Cambia tabs de configuración
+           - Actualiza visualmente el estatus de una alerta
+           - Recalcula KPIs en pantalla
+           Nota: no persiste cambios en base de datos, solo visual
+           ============================================================ */
+        (function () {
+            const tabButtons = Array.from(document.querySelectorAll('[data-alert-tab]'));
+            const tabPanels = Array.from(document.querySelectorAll('[data-alert-panel]'));
+            const alertCards = Array.from(document.querySelectorAll('[data-alert-card]'));
+            const pendingCountEl = document.getElementById('alertsPendingCount');
+            const highCountEl = document.getElementById('alertsHighCount');
+            const resolvedCountEl = document.getElementById('alertsResolvedCount');
+            const visibleCountEl = document.getElementById('alertsVisibleCount');
+
+            /* ------------------------------------------------------------
+               Cambia la pestaña activa de configuración
+               ------------------------------------------------------------ */
+            tabButtons.forEach(button => {
+                button.addEventListener('click', function () {
+                    const target = this.getAttribute('data-alert-tab');
+
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    this.classList.add('active');
+
+                    tabPanels.forEach(panel => {
+                        panel.hidden = panel.getAttribute('data-alert-panel') !== target;
+                    });
+                });
+            });
+
+            /* ------------------------------------------------------------
+               Regresa la clase visual correcta del status
+               ------------------------------------------------------------ */
+            function getStatusClass(status) {
+                switch (status) {
+                    case 'Pendiente':
+                        return 'warning';
+                    case 'Leída':
+                        return 'secondary';
+                    case 'Resuelta':
+                        return 'success';
+                    case 'Descartada':
+                        return 'secondary';
+                    default:
+                        return 'secondary';
+                }
+            }
+
+            /* ------------------------------------------------------------
+               Recalcula tarjetas KPI según el estatus actual de las alertas
+               ------------------------------------------------------------ */
+            function refreshStats() {
+                let pending = 0;
+                let highPending = 0;
+                let resolved = 0;
+                let visible = 0;
+
+                alertCards.forEach(card => {
+                    visible++;
+                    const status = card.getAttribute('data-status');
+                    const priority = card.getAttribute('data-priority');
+
+                    if (status === 'Pendiente') {
+                        pending++;
+                    }
+
+                    if (status === 'Pendiente' && priority === 'Alta') {
+                        highPending++;
+                    }
+
+                    if (status === 'Resuelta') {
+                        resolved++;
+                    }
+                });
+
+                if (pendingCountEl) pendingCountEl.textContent = pending.toString();
+                if (highCountEl) highCountEl.textContent = highPending.toString();
+                if (resolvedCountEl) resolvedCountEl.textContent = resolved.toString();
+                if (visibleCountEl) visibleCountEl.textContent = visible.toString();
+            }
+
+            /* ------------------------------------------------------------
+               Actualiza visualmente el área de acciones de la tarjeta
+               ------------------------------------------------------------ */
+            function rebuildActions(card, status) {
+                const actionsContainer = card.querySelector('.alerts-smart-actions');
+                if (!actionsContainer) return;
+
+                if (status === 'Pendiente') {
+                    actionsContainer.innerHTML = `
+                        <button type="button" class="btn btn-secondary" data-alert-action="Leída">
+                            <i class="fa-regular fa-envelope-open"></i>
+                            Marcar leída
+                        </button>
+                        <button type="button" class="btn btn-primary" data-alert-action="Resuelta">
+                            <i class="fa-solid fa-circle-check"></i>
+                            Resolver
+                        </button>
+                        <button type="button" class="btn btn-secondary" data-alert-action="Descartada">
+                            <i class="fa-solid fa-xmark"></i>
+                            Descartar
+                        </button>
+                    `;
+                } else if (status === 'Leída') {
+                    actionsContainer.innerHTML = `
+                        <button type="button" class="btn btn-primary" data-alert-action="Resuelta">
+                            <i class="fa-solid fa-circle-check"></i>
+                            Resolver
+                        </button>
+                        <button type="button" class="btn btn-secondary" data-alert-action="Descartada">
+                            <i class="fa-solid fa-xmark"></i>
+                            Descartar
+                        </button>
+                    `;
+                } else {
+                    actionsContainer.innerHTML = `
+                        <span class="mini-chip neutral">
+                            <i class="fa-solid fa-check"></i>
+                            Sin acciones pendientes
+                        </span>
+                    `;
+                }
+            }
+
+            /* ------------------------------------------------------------
+               Delegación de eventos para acciones por tarjeta
+               ------------------------------------------------------------ */
+            document.addEventListener('click', function (event) {
+                const actionButton = event.target.closest('[data-alert-action]');
+                if (!actionButton) return;
+
+                const newStatus = actionButton.getAttribute('data-alert-action');
+                const card = actionButton.closest('[data-alert-card]');
+                if (!card || !newStatus) return;
+
+                const statusPill = card.querySelector('.alerts-status-pill');
+                card.setAttribute('data-status', newStatus);
+
+                if (statusPill) {
+                    statusPill.textContent = newStatus;
+                    statusPill.className = 'status-pill alerts-status-pill ' + getStatusClass(newStatus);
+                }
+
+                rebuildActions(card, newStatus);
+                refreshStats();
+            });
+
+            refreshStats();
+        })();
+    </script>
+}

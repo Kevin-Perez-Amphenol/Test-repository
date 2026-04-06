@@ -1,0 +1,494 @@
+@* ============================================================
+   Vista: QualityControl/Index.cshtml
+   Nota: cambia el namespace si tu proyecto usa otro distinto
+   ============================================================ *@
+@model GM_Web.Models.QualityControlViewModel
+
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Control de Calidad";
+
+    // ------------------------------------------------------------
+    // Clase visual para prioridad
+    // ------------------------------------------------------------
+    string PriorityClass(string priority)
+    {
+        return priority switch
+        {
+            "Alta" => "danger",
+            "Media" => "warning",
+            "Baja" => "secondary",
+            _ => "secondary"
+        };
+    }
+
+    // ------------------------------------------------------------
+    // Clase visual para estado de lote
+    // ------------------------------------------------------------
+    string BatchStatusClass(string status)
+    {
+        return status switch
+        {
+            "Pendiente Inspección" => "warning",
+            "Aprobado" => "success",
+            "Rechazado" => "danger",
+            _ => "secondary"
+        };
+    }
+
+    // ------------------------------------------------------------
+    // Porcentaje de progreso del lote
+    // ------------------------------------------------------------
+    string ProgressValue(int completed, int total)
+    {
+        if (total <= 0)
+        {
+            return "0";
+        }
+
+        var value = (completed * 100m) / total;
+        return value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    }
+}
+
+<div class="app-shell quality-control-page">
+    @* ============================================================
+       Encabezado principal
+       ============================================================ *@
+    <header class="app-header quality-header">
+        <div class="container-xl header-flex quality-header-flex">
+            <div class="brand-header compact">
+                <div class="brand-icon small">
+                    <i class="fa-solid fa-shield-check"></i>
+                </div>
+                <div>
+                    <h1>Control de Calidad</h1>
+                    <p>Inspección, aprobación y rechazo de lotes terminados</p>
+                </div>
+            </div>
+
+            <div class="header-actions quality-header-actions">
+                @* Botón de exportación *@
+                <button type="button" class="btn btn-secondary">
+                    <i class="fa-solid fa-download"></i>
+                    Exportar Reporte
+                </button>
+
+                @* Botón de certificado *@
+                <button type="button" class="btn btn-primary">
+                    <i class="fa-solid fa-file-certificate"></i>
+                    Generar Certificado
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container-xl module-page">
+        @* ============================================================
+           KPIs superiores
+           ============================================================ *@
+        <section class="stats-grid quality-stats-grid">
+            <article class="stat-card quality-stat-card">
+                <div class="stat-card-top">
+                    <span>Pendientes Inspección</span>
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <strong>@Model.PendingInspectionCount</strong>
+                <small>Requieren atención inmediata</small>
+            </article>
+
+            <article class="stat-card quality-stat-card">
+                <div class="stat-card-top">
+                    <span>Aprobados Hoy</span>
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <strong>@Model.ApprovedTodayCount</strong>
+                <small>Lotes liberados en el día</small>
+            </article>
+
+            <article class="stat-card quality-stat-card">
+                <div class="stat-card-top">
+                    <span>Tasa de Aprobación</span>
+                    <i class="fa-solid fa-award"></i>
+                </div>
+                <strong>@Model.ApprovalRate.ToString("0.0")%</strong>
+                <small>Rendimiento general de calidad</small>
+            </article>
+
+            <article class="stat-card quality-stat-card">
+                <div class="stat-card-top">
+                    <span>Defectos Encontrados</span>
+                    <i class="fa-solid fa-circle-xmark"></i>
+                </div>
+                <strong>@Model.DefectsFoundCount</strong>
+                <small>No conformidades detectadas</small>
+            </article>
+        </section>
+
+        @* ============================================================
+           Tabs principales
+           ============================================================ *@
+        <section class="section-block compact-block quality-tab-shell">
+            <div class="segmented-control quality-segmented-control">
+                <a class="segment @(Model.ActiveTab == "pending" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="pending"
+                   asp-route-searchTerm="@Model.SearchTerm">
+                    Pendientes (@Model.PendingBatches.Count)
+                </a>
+
+                <a class="segment @(Model.ActiveTab == "approved" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="approved"
+                   asp-route-searchTerm="@Model.SearchTerm">
+                    Aprobados (@Model.ApprovedBatches.Count)
+                </a>
+
+                <a class="segment @(Model.ActiveTab == "rejected" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="rejected"
+                   asp-route-searchTerm="@Model.SearchTerm">
+                    Rechazados (@Model.RejectedBatches.Count)
+                </a>
+
+                <a class="segment @(Model.ActiveTab == "analytics" ? "active" : string.Empty)"
+                   asp-action="Index"
+                   asp-route-activeTab="analytics"
+                   asp-route-searchTerm="@Model.SearchTerm">
+                    Análisis
+                </a>
+            </div>
+        </section>
+
+        @* ============================================================
+           Vista pendientes
+           ============================================================ *@
+        @if (Model.ActiveTab == "pending")
+        {
+            <section class="section-block quality-toolbar-card">
+                <div class="quality-toolbar-head">
+                    <div>
+                        <h2>Lotes Pendientes de Inspección</h2>
+                        <p>Inspecciona y decide si el lote se aprueba o rechaza.</p>
+                    </div>
+
+                    <form method="get" class="quality-toolbar-actions">
+                        @* Mantiene la pestaña activa al buscar *@
+                        <input type="hidden" name="activeTab" value="pending" />
+
+                        <div class="search-box quality-search-box">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text"
+                                   name="searchTerm"
+                                   value="@Model.SearchTerm"
+                                   placeholder="Buscar lote, número de parte o cliente..." />
+                        </div>
+
+                        <button type="submit" class="btn btn-secondary">
+                            <i class="fa-solid fa-filter"></i>
+                            Buscar
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <section class="quality-card-list">
+                @if (Model.PendingBatches != null && Model.PendingBatches.Count > 0)
+                {
+                    @foreach (var batch in Model.PendingBatches)
+                    {
+                        <article class="module-card quality-batch-card">
+                            <div class="quality-batch-top">
+                                <div class="quality-batch-title">
+                                    <h3>@batch.Id</h3>
+                                    <p>@batch.PartNumber - @batch.Client</p>
+                                </div>
+
+                                <div class="route-footer-meta">
+                                    <span class="mini-chip @PriorityClass(batch.Priority)">
+                                        @batch.Priority
+                                    </span>
+
+                                    <span class="status-pill @BatchStatusClass(batch.Status)">
+                                        @batch.Status
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="quality-batch-grid">
+                                <div class="quality-batch-section">
+                                    <h4>Información del lote</h4>
+
+                                    <div class="quality-info-list">
+                                        <div><span>Cantidad:</span><strong>@batch.Quantity pcs</strong></div>
+                                        <div><span>Línea:</span><strong>@batch.Line</strong></div>
+                                        <div><span>Supervisor:</span><strong>@batch.Supervisor</strong></div>
+                                        <div><span>Completado:</span><strong>@batch.CompletedDate</strong></div>
+                                    </div>
+                                </div>
+
+                                <div class="quality-batch-section">
+                                    <h4>Progreso</h4>
+
+                                    <div class="quality-progress-meta">
+                                        <div class="quality-info-list">
+                                            <div>
+                                                <span>Procesos:</span>
+                                                <strong>@batch.CompletedProcesses/@batch.Processes</strong>
+                                            </div>
+                                            <div>
+                                                <span>Calidad:</span>
+                                                <strong>@batch.QualityScore.ToString("0.0")%</strong>
+                                            </div>
+                                        </div>
+
+                                        <div class="progress-block quality-progress-block">
+                                            <div class="progress-labels">
+                                                <span>Avance del lote</span>
+                                                <strong>@ProgressValue(batch.CompletedProcesses, batch.Processes)%</strong>
+                                            </div>
+
+                                            <div class="progress-bar">
+                                                <div class="progress-value" style="width:@ProgressValue(batch.CompletedProcesses, batch.Processes)%"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="quality-batch-section">
+                                    <h4>Acciones</h4>
+
+                                    <div class="quality-actions">
+                                        <button type="button" class="btn btn-secondary">
+                                            <i class="fa-solid fa-eye"></i>
+                                            Inspeccionar
+                                        </button>
+
+                                        <button type="button" class="btn btn-primary quality-approve-btn">
+                                            <i class="fa-solid fa-circle-check"></i>
+                                            Aprobar
+                                        </button>
+
+                                        <button type="button" class="btn btn-secondary quality-reject-btn">
+                                            <i class="fa-solid fa-circle-xmark"></i>
+                                            Rechazar
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </article>
+                    }
+                }
+                else
+                {
+                    <div class="quality-empty-state">
+                        <i class="fa-regular fa-circle-check"></i>
+                        <h3>No hay lotes pendientes</h3>
+                        <p>Todos los lotes visibles ya fueron procesados o no coinciden con la búsqueda.</p>
+                    </div>
+                }
+            </section>
+        }
+        @* ============================================================
+           Vista aprobados
+           ============================================================ *@
+        else if (Model.ActiveTab == "approved")
+        {
+            <section class="section-block quality-toolbar-card">
+                <div class="quality-toolbar-head">
+                    <div>
+                        <h2>Lotes Aprobados</h2>
+                        <p>Historial de lotes liberados por calidad.</p>
+                    </div>
+
+                    <button type="button" class="btn btn-secondary">
+                        <i class="fa-solid fa-download"></i>
+                        Exportar Certificados
+                    </button>
+                </div>
+            </section>
+
+            <section class="quality-card-list">
+                @if (Model.ApprovedBatches != null && Model.ApprovedBatches.Count > 0)
+                {
+                    @foreach (var batch in Model.ApprovedBatches)
+                    {
+                        <article class="module-card quality-batch-card approved">
+                            <div class="quality-batch-top">
+                                <div class="quality-batch-title with-icon">
+                                    <i class="fa-solid fa-circle-check"></i>
+                                    <div>
+                                        <h3>@batch.Id</h3>
+                                        <p>@batch.PartNumber - @batch.Client</p>
+                                    </div>
+                                </div>
+
+                                <span class="status-pill @BatchStatusClass(batch.Status)">
+                                    @batch.Status
+                                </span>
+                            </div>
+
+                            <div class="quality-inline-grid">
+                                <div><span>Cantidad</span><strong>@batch.Quantity pcs</strong></div>
+                                <div><span>Inspector</span><strong>@batch.Inspector</strong></div>
+                                <div><span>Calidad</span><strong>@batch.QualityScore.ToString("0.0")%</strong></div>
+                                <div><span>Aprobado</span><strong>@batch.ApprovedDate</strong></div>
+                            </div>
+                        </article>
+                    }
+                }
+                else
+                {
+                    <div class="quality-empty-state">
+                        <i class="fa-regular fa-folder-open"></i>
+                        <h3>No hay lotes aprobados</h3>
+                        <p>No se encontraron registros en esta pestaña.</p>
+                    </div>
+                }
+            </section>
+        }
+        @* ============================================================
+           Vista rechazados
+           ============================================================ *@
+        else if (Model.ActiveTab == "rejected")
+        {
+            <section class="section-block quality-toolbar-card">
+                <div class="quality-toolbar-head">
+                    <div>
+                        <h2>Lotes Rechazados</h2>
+                        <p>Consulta las no conformidades y motivos de rechazo.</p>
+                    </div>
+
+                    <button type="button" class="btn btn-secondary">
+                        <i class="fa-solid fa-file-lines"></i>
+                        Reporte de No Conformidades
+                    </button>
+                </div>
+            </section>
+
+            <section class="quality-card-list">
+                @if (Model.RejectedBatches != null && Model.RejectedBatches.Count > 0)
+                {
+                    @foreach (var batch in Model.RejectedBatches)
+                    {
+                        <article class="module-card quality-batch-card rejected">
+                            <div class="quality-batch-top">
+                                <div class="quality-batch-title with-icon">
+                                    <i class="fa-solid fa-circle-xmark"></i>
+                                    <div>
+                                        <h3>@batch.Id</h3>
+                                        <p>@batch.PartNumber - @batch.Client</p>
+                                    </div>
+                                </div>
+
+                                <span class="status-pill @BatchStatusClass(batch.Status)">
+                                    @batch.Status
+                                </span>
+                            </div>
+
+                            <div class="quality-inline-grid">
+                                <div><span>Cantidad</span><strong>@batch.Quantity pcs</strong></div>
+                                <div><span>Inspector</span><strong>@batch.Inspector</strong></div>
+                                <div><span>Defectos</span><strong>@batch.Defects</strong></div>
+                                <div><span>Rechazado</span><strong>@batch.RejectedDate</strong></div>
+                            </div>
+
+                            <div class="quality-reason-box">
+                                <h4>Razón del rechazo</h4>
+                                <p>@batch.Reason</p>
+                            </div>
+                        </article>
+                    }
+                }
+                else
+                {
+                    <div class="quality-empty-state">
+                        <i class="fa-regular fa-folder-open"></i>
+                        <h3>No hay lotes rechazados</h3>
+                        <p>No se encontraron registros en esta pestaña.</p>
+                    </div>
+                }
+            </section>
+        }
+        @* ============================================================
+           Vista análisis
+           ============================================================ *@
+        else
+        {
+            <section class="quality-analytics-grid">
+                <article class="section-block quality-analytics-card">
+                    <div class="section-header">
+                        <h2>Tendencias de Aprobación</h2>
+                        <p>Resumen general de los últimos registros de calidad.</p>
+                    </div>
+
+                    <div class="quality-approval-summary">
+                        <div class="quality-big-number">
+                            <span>Tasa de aprobación</span>
+                            <strong>@Model.ApprovalRate.ToString("0.0")%</strong>
+                        </div>
+
+                        <div class="progress-block quality-progress-block">
+                            <div class="progress-labels">
+                                <span>Rendimiento general</span>
+                                <strong>@Model.ApprovalRate.ToString("0.0")%</strong>
+                            </div>
+
+                            <div class="progress-bar">
+                                <div class="progress-value" style="width:@Model.ApprovalRate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                            </div>
+                        </div>
+
+                        <div class="quality-summary-grid">
+                            <div>
+                                <strong>@Model.AnalyticsApproved</strong>
+                                <span>Aprobados</span>
+                            </div>
+                            <div>
+                                <strong>@Model.AnalyticsRejected</strong>
+                                <span>Rechazados</span>
+                            </div>
+                            <div>
+                                <strong>@Model.AnalyticsPending</strong>
+                                <span>Pendientes</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="section-block quality-analytics-card">
+                    <div class="section-header">
+                        <h2>Defectos por Proceso</h2>
+                        <p>Distribución de fallas detectadas por estación o proceso.</p>
+                    </div>
+
+                    <div class="quality-defect-list">
+                        @if (Model.DefectMetrics != null && Model.DefectMetrics.Count > 0)
+                        {
+                            @foreach (var metric in Model.DefectMetrics)
+                            {
+                                <div class="quality-defect-row">
+                                    <div class="quality-defect-copy">
+                                        <span>@metric.ProcessName</span>
+                                        <strong>@metric.Percentage.ToString("0.0")%</strong>
+                                    </div>
+
+                                    <div class="progress-bar">
+                                        <div class="progress-value" style="width:@metric.Percentage.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                    </div>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="quality-empty-state mini">
+                                <h3>Sin métricas</h3>
+                                <p>No hay datos cargados para el análisis.</p>
+                            </div>
+                        }
+                    </div>
+                </article>
+            </section>
+        }
+    </main>
+</div>

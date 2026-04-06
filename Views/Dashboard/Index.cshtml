@@ -1,0 +1,193 @@
+@model TuProyectoMvc.Models.DashboardViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="app-shell">
+    <header class="app-header">
+        <div class="container-xl header-flex">
+            <div class="brand-header compact">
+                <div class="brand-icon small">
+                    <i class="fa-solid fa-industry"></i>
+                </div>
+                <div>
+                    <h1>RouteDigital</h1>
+                    <p>Sistema de Digitalización Industrial</p>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button class="btn btn-secondary" type="button">
+                    <i class="fa-solid fa-rotate"></i>
+                    Sincronizar ERP
+                </button>
+                <button class="btn btn-secondary" type="button">
+                    <i class="fa-solid fa-upload"></i>
+                    Importar
+                </button>
+                <button class="btn btn-secondary" type="button">
+                    <i class="fa-solid fa-download"></i>
+                    Exportar
+                </button>
+
+                <div class="user-panel">
+                    <div class="avatar-circle">
+                        <i class="fa-regular fa-user"></i>
+                    </div>
+                    <div class="user-copy">
+                        <strong>@Model.User.Name</strong>
+                        <span>@Model.User.RoleName</span>
+                    </div>
+
+                    <form asp-controller="Account" asp-action="Logout" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="logout-button" title="Cerrar sesión">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container-xl dashboard-content">
+        <section class="stats-grid">
+            @foreach (var metric in Model.Metrics)
+            {
+                <article class="stat-card">
+                    <div class="stat-card-top">
+                        <span>@metric.Title</span>
+                        <i class="@metric.IconClass"></i>
+                    </div>
+                    <strong>@metric.Value</strong>
+                    <small>@metric.Subtitle</small>
+                </article>
+            }
+        </section>
+
+        <section class="section-block">
+            <div class="section-header">
+                <h2>Accesos rápidos</h2>
+                <p>Por ahora todos apuntan a módulos estáticos o pendientes de migrar.</p>
+            </div>
+
+            <div class="quick-grid">
+                @foreach (var module in Model.QuickAccessModules)
+                {
+                    <a href="@module.Url" class="quick-card @module.AccentClass">
+                        <div class="quick-icon">
+                            <i class="@module.IconClass"></i>
+                        </div>
+                        <div>
+                            <h3>@module.Title</h3>
+                            <p>@module.Description</p>
+                        </div>
+                    </a>
+                }
+            </div>
+        </section>
+
+        <section class="section-block">
+            <div class="section-header with-actions">
+                <div>
+                    <h2>Hojas de Ruta Digitales</h2>
+                    <p>Vista inicial del dashboard, equivalente al tab principal del proyecto React.</p>
+                </div>
+                <div class="inline-actions">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" placeholder="Buscar rutas..." disabled />
+                    </div>
+                    <button type="button" class="btn btn-secondary">
+                        <i class="fa-solid fa-filter"></i>
+                        Filtrar
+                    </button>
+                </div>
+            </div>
+
+            <div class="route-grid">
+                @foreach (var route in Model.Routes)
+                {
+                    <article class="route-card">
+                        <div class="route-head">
+                            <div>
+                                <h3>@route.RouteCode</h3>
+                                <p>@route.PartNumber</p>
+                            </div>
+                            <span class="status-pill @(route.Status == "Activa" ? "success" : "warning")">@route.Status</span>
+                        </div>
+
+                        <div class="route-meta">
+                            <div><span>Cliente:</span><strong>@route.Client</strong></div>
+                            <div><span>Línea:</span><strong>@route.Line</strong></div>
+                        </div>
+
+                        <div class="progress-block">
+                            <div class="progress-labels">
+                                <span>Progreso</span>
+                                <strong>@route.Progress%</strong>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-value" style="width:@route.Progress%"></div>
+                            </div>
+                        </div>
+
+                        <div class="route-footer-meta">
+                            <span class="mini-chip @(route.HasIssue ? "danger" : "success")">
+                                <i class="@(route.HasIssue ? "fa-solid fa-circle-exclamation" : "fa-solid fa-circle-check")"></i>
+                                @route.ProgressLabel
+                            </span>
+                            <span class="mini-chip neutral">
+                                <i class="fa-solid fa-users"></i>
+                                @route.OperatorCount
+                            </span>
+                        </div>
+                    </article>
+                }
+            </div>
+        </section>
+
+        <section class="section-block">
+            <div class="section-header">
+                <h2>Líneas de Producción Activas</h2>
+                <p>Datos estáticos replicados del dashboard original.</p>
+            </div>
+
+            <div class="line-grid">
+                @foreach (var line in Model.ProductionLines)
+                {
+                    <article class="line-card">
+                        <div class="line-head">
+                            <h3>@line.Name</h3>
+                            <span class="status-pill @(line.Active == line.Stations ? "success" : "secondary")">@line.Active/@line.Stations</span>
+                        </div>
+
+                        <div class="progress-block compact-progress">
+                            <div class="progress-labels">
+                                <span>Eficiencia</span>
+                                <strong>@line.Efficiency%</strong>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-value" style="width:@line.Efficiency%"></div>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+        </section>
+
+        <section class="section-block">
+            <div class="section-header">
+                <h2>Permisos del usuario logueado</h2>
+                <p>Esto reemplaza el estado en memoria que manejaba React.</p>
+            </div>
+            <div class="permission-list">
+                @foreach (var permission in Model.User.Permissions)
+                {
+                    <span class="permission-pill">@permission</span>
+                }
+            </div>
+        </section>
+    </main>
+</div>

@@ -1,0 +1,19 @@
+@model TuProyectoMvc.Models.ControlPlanDisplayViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Consulta Control Plan";
+}
+
+<div class="app-shell">
+    <header class="app-header"><div class="container-xl header-flex"><div class="brand-header compact"><div class="brand-icon small"><i class="fa-solid fa-table"></i></div><div><h1>Control Plans</h1><p>Consulta estática por plan y proceso</p></div></div><div class="header-actions"><a class="btn btn-secondary" asp-controller="RouteManagement" asp-action="Index"><i class="fa-solid fa-arrow-left"></i> Volver</a></div></div></header>
+    <main class="container-xl module-page">
+        <section class="section-block compact-block"><form method="get" class="filter-grid"><div class="search-box large-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" name="searchTerm" value="@Model.SearchTerm" placeholder="Buscar control plan" /></div><select class="simple-select" name="selectedPlanId" onchange="this.form.submit()">@foreach (var plan in Model.Plans){ if (plan.Id == Model.SelectedPlanId) { <option value="@plan.Id" selected>@plan.PlanNumber - @plan.PartNumber</option> } else { <option value="@plan.Id">@plan.PlanNumber - @plan.PartNumber</option> } }</select><select class="simple-select" name="selectedProcessNumber" onchange="this.form.submit()">@foreach (var p in Model.SelectedPlan.Processes){ if (p.ProcessNumber == Model.SelectedProcessNumber) { <option value="@p.ProcessNumber" selected>@p.ProcessNumber - @p.ProcessName</option> } else { <option value="@p.ProcessNumber">@p.ProcessNumber - @p.ProcessName</option> } }</select><button type="submit" class="btn btn-secondary">Aplicar</button></form></section>
+        <section class="module-two-col">
+            <article class="section-block"><div class="section-header"><h2>Resumen del plan: @Model.SelectedPlan.PlanNumber</h2><p>@Model.SelectedPlan.Description</p></div><div class="meta-grid two-col"><div><span>Cliente</span><strong>@Model.SelectedPlan.Client</strong></div><div><span>Industria</span><strong>@Model.SelectedPlan.Industry</strong></div><div><span>Revisión</span><strong>@Model.SelectedPlan.Revision</strong></div><div><span>Contacto</span><strong>@Model.SelectedPlan.KeyContact</strong></div><div><span>Proveedor</span><strong>@Model.SelectedPlan.Supplier</strong></div><div><span>Planta</span><strong>@Model.SelectedPlan.Plant</strong></div></div><div class="detail-subsection"><h3>Equipo</h3><div class="process-chip-list">@foreach (var member in Model.SelectedPlan.Team){<span class="permission-pill">@member</span>}</div></div></article>
+            @if (Model.SelectedProcess != null)
+            {
+                <article class="section-block"><div class="section-header"><h2>Proceso @Model.SelectedProcess.ProcessNumber - @Model.SelectedProcess.ProcessName</h2><p>@Model.SelectedProcess.Description</p></div><div class="meta-grid two-col"><div><span>Equipo</span><strong>@Model.SelectedProcess.Equipment</strong></div><div><span>Característica</span><strong>@Model.SelectedProcess.Characteristics</strong></div><div><span>Especificación</span><strong>@Model.SelectedProcess.Specification</strong></div><div><span>Tolerancia</span><strong>@Model.SelectedProcess.Tolerance</strong></div><div><span>Técnica</span><strong>@Model.SelectedProcess.Technique</strong></div><div><span>Muestra</span><strong>@Model.SelectedProcess.SampleSize</strong></div><div><span>Frecuencia</span><strong>@Model.SelectedProcess.Frequency</strong></div><div><span>Método</span><strong>@Model.SelectedProcess.ControlMethod</strong></div></div><div class="alert @(Model.SelectedProcess.SpecialCharacteristic ? "alert-error" : string.Empty) top-space">Plan de reacción: @Model.SelectedProcess.ReactionPlan</div></article>
+            }
+        </section>
+    </main>
+</div>
